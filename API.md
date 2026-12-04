@@ -58,6 +58,17 @@ Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, releas
 <ts>
 <body>`). A signed call works once. Actions: `create_tenant {name}` (only while no tenant exists; the keys are shown once), `issue_key {scope, label, tenant_id?}`, `revoke_key {key_id}`, `set_rate {rate, reason}` (INR per US$1; refused if outside 10-500 or more than 50% from the current rate). The global off-switch also stops `create_tenant`, `issue_key` and `set_rate`; `revoke_key` always works. Use `node scripts/setup.js <url> '<json>'` with `MNP_MASTER_SECRET` set in the environment.
 
+## Invoice routes (v0.3.0): see docs/INVOICE-API.md
+
+| Call | What |
+|---|---|
+| `GET /v1/invoices?product=&email=` (api, read, admin) | a product pulls its invoices (a key made for one product sees only that product) |
+| `GET /v1/invoices/:id` | one invoice with its credit statement |
+| `GET /v1/mpc_txn?hold_id=` or `?product=&email=` | Moneypenny credit transaction IDs |
+| `GET /inv/:id?s=<sig>` (no key) | signed, print-ready invoice page (`&f=text` for text) |
+
+`buy_credits` takes `product`, `payer_name`, `customer_ref`, `item`; `reserve_item` takes `item_id`, `item_name`, `item_date`, `item_module`; `capture` answers `mpc_txn_id`; `rail/confirm` and `credit_purchase` answer `invoice_number`.
+
 ## Admin routes (admin key)
 
 | Call | What |
@@ -75,7 +86,8 @@ Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, releas
 | `POST /v1/admin/rail/process` | send due rail calls now |
 | `POST /v1/admin/freeze` | `{email, frozen:true or false}` |
 | `GET /v1/admin/approvals`, `POST /v1/admin/approvals/:id/approve` or `/reject` | people decide what an AI key asked for |
-| `POST /v1/admin/webhooks` | `{url}` (public https host; http only for localhost); the secret is shown once |
+| `POST /v1/admin/webhooks` | `{url, product?}` (public https host; http only for localhost); the secret is shown once. With `product` the address receives only that product's invoices. |
+| `GET /v1/admin/invoices/export`, `GET /v1/admin/invoices/pending`, `POST /v1/admin/invoices/issue`, `POST /v1/admin/invoices/deliver` | invoice engine admin: see docs/INVOICE-API.md |
 
 Tenants and keys are made by the owner's signed `POST /v1/setup` call or the local script; never by a product key.
 `npm run reconcile` prints the same liability view across every tenant (read-only).

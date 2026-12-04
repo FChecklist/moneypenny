@@ -58,6 +58,7 @@ Change them with `PUT /v1/admin/settings` or the local admin page. Every change 
 | `ai_pending_max` | `20` | Most requests one AI key may have waiting for a person. |
 | `ai_approval_ttl_hours` | `24` | Hours a request from an AI key waits for a person before it runs out. |
 | `api_rate_per_minute` | `600` | Signed calls allowed per key per minute. |
+| `invoice_mail_delay_minutes` | `3` | Minutes after a payment before the invoice e-mail is sent, so an item bought in the same step is already on its credit statement. 0 = at once. |
 | `wording_convert_line` | `"You can convert {amount}"` | Line under the balance. {amount} is filled in with credits and their US$ value. |
 | `wording_settling_line` | `"Settling soon: {amount}"` | Line for credits still settling. {amount} is filled in. |
 | `theme_enabled` | `1` | Show the theme skin. Balances are identical with it off. |

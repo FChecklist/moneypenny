@@ -224,6 +224,10 @@
       "status": 404,
       "meaning": "No such hold."
     },
+    "no_invoice": {
+      "status": 404,
+      "meaning": "No such invoice."
+    },
     "no_item": {
       "status": 404,
       "meaning": "No such item on the price list."
@@ -231,6 +235,10 @@
     "no_order": {
       "status": 404,
       "meaning": "No such order."
+    },
+    "no_pending_invoice": {
+      "status": 404,
+      "meaning": "No verified payment is waiting for an invoice with that reference."
     },
     "no_purchase": {
       "status": 404,
@@ -299,6 +307,10 @@
     "price_changed": {
       "status": 409,
       "meaning": "The pack price has changed. Start a new order."
+    },
+    "product_required": {
+      "status": 400,
+      "meaning": "Say which product: product=<name>."
     },
     "purchase_expired": {
       "status": 409,
@@ -376,6 +388,10 @@
       "status": 422,
       "meaning": "The cash paid is less than the cash due."
     },
+    "unknown_product": {
+      "status": 400,
+      "meaning": "That product is not in the product table."
+    },
     "unknown_setting": {
       "status": 400,
       "meaning": "Unknown setting: …"
@@ -387,6 +403,10 @@
     "wrong_key_type": {
       "status": 403,
       "meaning": "This key cannot use this route."
+    },
+    "wrong_product": {
+      "status": 403,
+      "meaning": "This key belongs to another product."
     },
     "wrong_state": {
       "status": 409,
@@ -773,6 +793,368 @@
             "in": "query",
             "required": false,
             "description": "Page back from this entry number.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/invoices": {
+      "get": {
+        "operationId": "listInvoices",
+        "summary": "A product pulls its invoices",
+        "description": "Lists the invoices of one product (newest first), optionally for one person (email). A key made for one product sees only that product. Each row carries a signed view_url for the print-ready page.",
+        "x-rw": "read",
+        "x-money": false,
+        "x-permission-level": "read",
+        "x-key-classes": [
+          "spend",
+          "read",
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": false,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_signature",
+          "paused",
+          "paused_global",
+          "product_required",
+          "rate_limited",
+          "unknown_product",
+          "wrong_key_type",
+          "wrong_product"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/invoices/{id}": {
+      "get": {
+        "operationId": "getInvoice",
+        "summary": "One invoice with its credit statement",
+        "description": "The whole invoice as data: numbers, buyer, item box, payment, what was sold, and the credit statement with each Moneypenny credit transaction ID.",
+        "x-rw": "read",
+        "x-money": false,
+        "x-permission-level": "read",
+        "x-key-classes": [
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": false,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_signature",
+          "no_invoice",
+          "paused",
+          "paused_global",
+          "rate_limited",
+          "wrong_key_type",
+          "wrong_product"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/mpc_txn": {
+      "get": {
+        "operationId": "listMpcTxn",
+        "summary": "Moneypenny credit transaction IDs",
+        "description": "The IDs made when credits were applied to items. Ask by hold_id (recover a lost answer) or by email.",
+        "x-rw": "read",
+        "x-money": false,
+        "x-permission-level": "read",
+        "x-key-classes": [
+          "spend",
+          "read",
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": false,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_request",
+          "bad_signature",
+          "paused",
+          "paused_global",
+          "product_required",
+          "rate_limited",
+          "unknown_product",
+          "wrong_key_type",
+          "wrong_product"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/invoices/export": {
+      "get": {
+        "operationId": "adminInvoiceExport",
+        "summary": "Invoices by number series",
+        "description": "Lists the Indian (IN) and foreign (EX) series, and the reserved credit-note series, apart from each other for one financial year.",
+        "x-rw": "read",
+        "x-money": false,
+        "x-permission-level": "admin",
+        "x-key-classes": [
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": false,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_request",
+          "bad_signature",
+          "paused",
+          "paused_global",
+          "rate_limited",
+          "wrong_key_type"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/invoices/pending": {
+      "get": {
+        "operationId": "adminInvoicePending",
+        "summary": "Verified payments still waiting for an invoice",
+        "description": "Payments that arrived without a product name. They are not numbered until a person names the product.",
+        "x-rw": "read",
+        "x-money": false,
+        "x-permission-level": "admin",
+        "x-key-classes": [
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": false,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_signature",
+          "paused",
+          "paused_global",
+          "rate_limited",
+          "wrong_key_type"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/invoices/issue": {
+      "post": {
+        "operationId": "adminInvoiceIssue",
+        "summary": "Make the invoice of a waiting payment",
+        "description": "Names the product for a verified payment that had none, and makes its invoice once.",
+        "x-rw": "write",
+        "x-money": true,
+        "x-permission-level": "admin",
+        "x-key-classes": [
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": true,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_signature",
+          "idempotency_conflict",
+          "idempotency_key_required",
+          "no_pending_invoice",
+          "paused",
+          "paused_global",
+          "rate_limited",
+          "unknown_product",
+          "wrong_key_type"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Any unique text up to 120 characters. The same key with the same request returns the first answer.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Every answer has ok:true."
+          },
+          "default": {
+            "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": false,
+                  "error": {
+                    "code": "wrong_key_type",
+                    "message": "This key cannot use this route."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/invoices/deliver": {
+      "post": {
+        "operationId": "adminInvoiceDeliver",
+        "summary": "Send due invoice webhooks and e-mails now",
+        "description": "Normally run on a schedule. Webhooks go to the product only; e-mail goes from the own mailbox of the product only, or is held when that mailbox is not set up.",
+        "x-rw": "write",
+        "x-money": false,
+        "x-permission-level": "admin",
+        "x-key-classes": [
+          "admin"
+        ],
+        "x-ai": {
+          "access": "no",
+          "note": "An AI key is refused."
+        },
+        "x-requires-idempotency-key": true,
+        "x-untrusted-fields": [],
+        "x-error-codes": [
+          "bad_signature",
+          "idempotency_conflict",
+          "idempotency_key_required",
+          "paused",
+          "paused_global",
+          "rate_limited",
+          "wrong_key_type"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Any unique text up to 120 characters. The same key with the same request returns the first answer.",
             "schema": {
               "type": "string"
             }

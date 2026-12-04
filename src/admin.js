@@ -12,6 +12,7 @@ import { isVisitLike } from './wallet.js';
 import { reconcile } from './reconcile.js';
 import { processRail, expireOrders, railHealth, fxHealth } from './gate.js';
 import { expireApprovals } from './ai.js';
+import { productRow } from './invoice/products.js';
 
 /** Owner/CLI use only (not an API route): makes a tenant with default settings and two keys. */
 export async function createTenant(ctx, { id, name }) {
@@ -108,7 +109,8 @@ export async function freeze(ctx, b) {
 }
 
 export async function addWebhook(ctx, b) {
-  const w = await addEndpoint(ctx, str(b.url, 'url', { max: 300 }));
+  if (b.product != null && !productRow(b.product)) throw new ApiError(400, 'unknown_product', 'That product is not in the product table.');
+  const w = await addEndpoint(ctx, str(b.url, 'url', { max: 300 }), b.product != null ? productRow(b.product).key : null);
   let host = '?';
   try { host = new URL(b.url).hostname; } catch {}
   await audit(ctx, 'webhook.add', { id: w.id, host });
@@ -116,7 +118,7 @@ export async function addWebhook(ctx, b) {
 }
 
 export async function health(ctx) {
-  return { chain: await verifyChain(ctx), audit: await verifyAudit(ctx), balance_mismatches: await verifyBalances(ctx), rail: await railHealth(ctx), fx: await fxHealth(ctx), dead_letters: (await ctx.db.first("SELECT COUNT(*) n FROM rail_outbox WHERE tenant_id = ? AND status = 'dead'", ctx.tenantId)).n };
+  return { chain: await verifyChain(ctx), audit: await verifyAudit(ctx), balance_mismatches: await verifyBalances(ctx), rail: await railHealth(ctx), fx: await fxHealth(ctx), dead_letters: (await ctx.db.first("SELECT COUNT(*) n FROM rail_outbox WHERE tenant_id = ? AND status = 'dead'", ctx.tenantId)).n, invoices_waiting_for_product: (await ctx.db.first('SELECT COUNT(*) n FROM invoice_pending WHERE tenant_id = ?', ctx.tenantId)).n, invoice_deliveries_failed: (await ctx.db.first("SELECT COUNT(*) n FROM invoice_delivery WHERE tenant_id = ? AND status = 'failed'", ctx.tenantId)).n };
 }
 
 export async function sweep(ctx) {

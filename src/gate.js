@@ -10,6 +10,8 @@ import { displayRate, currentRate } from './fx.js';
 import { RATE_ATTRIBUTION } from './fx-sources.js';
 import { audit } from './audit.js';
 import { emit } from './outbox.js';
+import { productRow } from './invoice/products.js';
+import { cleanMeta, mergeMeta } from './invoice/engine.js';
 
 const MAX_ATTEMPTS = 8;
 
@@ -109,6 +111,9 @@ export async function buyCredits(ctx, b) {
   if (cur === 'INR' && s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'rate_source_not_configured', 'Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in USD for now.');
   if (cur === 'INR' && !fixed && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in USD.');
   const amount = priceMinor(s, cur, credits);
+  // What the invoice will say about the product, the item and the buyer (docs/INVOICE-API.md). A product name that is not in the table is refused now, before any money moves.
+  if (b.product != null && !productRow(b.product)) throw new ApiError(400, 'unknown_product', 'That product is not in the invoice product table.');
+  const invoiceMeta = cleanMeta(b);
 
   const prior = await ctx.db.first('SELECT * FROM purchase_order WHERE tenant_id = ? AND order_ref = ?', ctx.tenantId, orderRef);
   if (prior) {
@@ -125,8 +130,8 @@ export async function buyCredits(ctx, b) {
   const id = newId('ord');
   const now = ctx.now();
   await ctx.db.run(
-    "INSERT INTO purchase_order (id, tenant_id, account_id, order_ref, credits, currency, amount_minor, lock_until, rate_cpu, rate_inr, fixed_price, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending_rail',?,?)",
-    id, ctx.tenantId, acc.id, orderRef, credits, cur, amount, now + s.rate_lock_minutes * MIN, s.credits_per_usd, s.inr_paise_per_usd, fixed ? 1 : 0, now, now,
+    "INSERT INTO purchase_order (id, tenant_id, account_id, order_ref, credits, currency, amount_minor, lock_until, rate_cpu, rate_inr, fixed_price, status, created_at, updated_at, invoice_meta) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending_rail',?,?,?)",
+    id, ctx.tenantId, acc.id, orderRef, credits, cur, amount, now + s.rate_lock_minutes * MIN, s.credits_per_usd, s.inr_paise_per_usd, fixed ? 1 : 0, now, now, invoiceMeta ? JSON.stringify(invoiceMeta) : null,
   );
   await ctx.db.run('INSERT INTO rail_outbox (id, tenant_id, order_id, next_at, created_at) VALUES (?,?,?,?,?)', newId('rob'), ctx.tenantId, id, now, now);
   await processRail(ctx, ctx.rail, { orderId: id });
@@ -216,7 +221,10 @@ export async function railConfirm(ctx, b) {
     : await ctx.db.first('SELECT * FROM purchase_order WHERE tenant_id = ? AND order_ref = ?', ctx.tenantId, ref(b.order_ref, 'order_ref'));
   if (!o) throw new ApiError(404, 'no_order', 'No such order.');
   if (o.status === 'paid') {
-    if (o.payment_ref === payRef) return { order_id: o.id, status: 'paid', credited: o.credits, already: true };
+    if (o.payment_ref === payRef) {
+      const inv = await ctx.db.first("SELECT id, number FROM invoice WHERE tenant_id = ? AND payment_ref = ? AND kind = 'invoice'", ctx.tenantId, payRef);
+      return { order_id: o.id, status: 'paid', credited: o.credits, already: true, ...(inv ? { invoice_id: inv.id, invoice_number: inv.number } : {}) };
+    }
     throw new ApiError(409, 'order_already_paid', 'This order was already paid with another payment.');
   }
   const paid = int(b.paid_minor, 'paid_minor', { min: 1, max: 10000000000 });
@@ -229,13 +237,17 @@ export async function railConfirm(ctx, b) {
   const late = ctx.now() > o.lock_until; // fixed when the order was made; changing the setting later does not re-price open orders
   const repriced = late && o.currency === 'INR' && s.fx_state !== 'stale' && !o.fixed_price; // a fixed-price pack is never re-priced // with no usable rate the order's own terms apply
   const credits = repriced ? Math.max(1, creditsFromMinor(s, 'INR', paid)) : o.credits;
-  const out = await creditPurchase(ctx, { email: acc.email_norm, amount: credits, paid_minor: repriced ? paid : Math.min(paid, o.amount_minor), currency: o.currency, payment_ref: payRef }, repriced ? {} : { lock: { rateCpu: o.rate_cpu, rateInr: o.rate_inr }, fixedPrice: !!o.fixed_price }); // the order check above already proved paid >= the fixed price
+  // The invoice facts: what the product said when it made the order, overridden by anything IT Services adds now (paid_at = when Razorpay captured it).
+  const invoice = mergeMeta(JSON.parse(o.invoice_meta || '{}'), cleanMeta(b));
+  if (invoice.product && !productRow(invoice.product)) delete invoice.product; // never block a payment that is already in; the invoice waits for a product
+  invoice.rzp_payment_id = b.payment_ref; // the id exactly as Razorpay wrote it (our own key is lower case)
+  const out = await creditPurchase(ctx, { email: acc.email_norm, amount: credits, paid_minor: repriced ? paid : Math.min(paid, o.amount_minor), currency: o.currency, payment_ref: payRef, order_ref: o.order_ref, invoice }, repriced ? {} : { lock: { rateCpu: o.rate_cpu, rateInr: o.rate_inr }, fixedPrice: !!o.fixed_price }); // the order check above already proved paid >= the fixed price
   await ctx.db.run("UPDATE purchase_order SET status = 'paid', payment_ref = ?, paid_minor = ?, updated_at = ? WHERE id = ?", payRef, paid, ctx.now(), o.id);
   // More money than the order asked for: credits are given for the order only. The extra is flagged so the payment side can refund it.
   const overpaid = !repriced && paid > o.amount_minor ? paid - o.amount_minor : 0;
   if (overpaid) await emit(ctx, 'payment.overpaid', { order_id: o.id, payment_ref: payRef, overpaid_minor: overpaid, currency: o.currency });
   await ctx.db.run("UPDATE rail_outbox SET status = 'sent' WHERE order_id = ? AND status != 'sent'", o.id);
-  return { order_id: o.id, status: 'paid', credited: out.credited, ...(repriced ? { repriced: true } : {}), ...(overpaid ? { overpaid_minor: overpaid } : {}) };
+  return { order_id: o.id, status: 'paid', credited: out.credited, ...(out.invoice_number ? { invoice_id: out.invoice_id, invoice_number: out.invoice_number } : { invoice_pending: true }), ...(repriced ? { repriced: true } : {}), ...(overpaid ? { overpaid_minor: overpaid } : {}) };
 }
 
 // ---------- health ----------

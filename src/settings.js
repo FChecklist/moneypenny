@@ -56,6 +56,7 @@ export const SCHEMA = {
   ai_pending_max: { type: 'int', def: 20, min: 1, max: 1000, doc: 'Most requests one AI key may have waiting for a person.' },
   ai_approval_ttl_hours: { type: 'int', def: 24, min: 1, max: 720, doc: 'Hours a request from an AI key waits for a person before it runs out.' },
   api_rate_per_minute: { type: 'int', def: 600, min: 1, max: 1000000, doc: 'Signed calls allowed per key per minute.' },
+  invoice_mail_delay_minutes: { type: 'int', def: 3, min: 0, max: 1440, doc: 'Minutes after a payment before the invoice e-mail is sent, so an item bought in the same step is already on its credit statement. 0 = at once.' },
   wording_convert_line: { type: 'str', def: 'You can convert {amount}', doc: 'Line under the balance. {amount} is filled in with credits and their US$ value.' },
   wording_settling_line: { type: 'str', def: 'Settling soon: {amount}', doc: 'Line for credits still settling. {amount} is filled in.' },
   theme_enabled: { type: 'bool', def: 1, doc: 'Show the theme skin. Balances are identical with it off.' },

@@ -20,8 +20,7 @@ const QUERY = {
 /** Every error code in the code, with its HTTP status and one plain-words meaning (taken from the message). */
 export function errorCatalogue() {
   const out = {};
-  const dir = new URL('src/', root);
-  for (const f of readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+  for (const [dir, f] of ['src/', 'src/invoice/'].flatMap((d) => readdirSync(new URL(d, root)).filter((x) => x.endsWith('.js')).map((x) => [new URL(d, root), x]))) {
     const text = readFileSync(new URL(f, dir), 'utf8');
     for (const m of text.matchAll(/new ApiError\((\d+), '([a-z_]+)', ([`'])((?:(?!\3).)*)\3/g)) {
       if (!out[m[2]]) out[m[2]] = { status: Number(m[1]), meaning: m[4].replace(/\$\{[^}]*\}/g, '…') };

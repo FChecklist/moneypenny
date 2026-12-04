@@ -6,6 +6,7 @@ import { post } from './ledger.js';
 import { emit } from './outbox.js';
 import { claimPaymentRef, findPayment, lc, payId } from './wallet.js';
 import { audit } from './audit.js';
+import { mintMpc, cleanApplyMeta } from './invoice/engine.js';
 
 const PRIORITY = { bonus: 0, commission: 1, bought: 2 }; // spend order
 
@@ -112,8 +113,8 @@ async function placeHold(ctx, s, acc, parts, h) {
   const holdId = newId('hold');
   const expiresAt = now + s.hold_minutes * MIN;
   await ctx.db.run(
-    "INSERT INTO hold (id, tenant_id, account_id, order_ref, order_minor, currency, credits, credit_value_minor, cash_due_minor, status, created_at, expires_at, rate_cpu, rate_inr, product, item) VALUES (?,?,?,?,?,?,?,?,?,'held',?,?,?,?,?,?)",
-    holdId, ctx.tenantId, acc.id, h.orderRef, h.orderMinor, h.cur, h.credits, h.orderMinor - h.cashDue, h.cashDue, now, expiresAt, s.credits_per_usd, s.inr_paise_per_usd, h.product ?? null, h.item ?? null,
+    "INSERT INTO hold (id, tenant_id, account_id, order_ref, order_minor, currency, credits, credit_value_minor, cash_due_minor, status, created_at, expires_at, rate_cpu, rate_inr, product, item, apply_meta) VALUES (?,?,?,?,?,?,?,?,?,'held',?,?,?,?,?,?,?)",
+    holdId, ctx.tenantId, acc.id, h.orderRef, h.orderMinor, h.cur, h.credits, h.orderMinor - h.cashDue, h.cashDue, now, expiresAt, s.credits_per_usd, s.inr_paise_per_usd, h.product ?? null, h.item ?? null, h.applyMeta ?? null,
   );
   for (const p of parts) {
     const r = await ctx.db.run('UPDATE lot SET remaining = remaining - ? WHERE id = ? AND remaining >= ?', p.take, p.lot.id, p.take);
@@ -155,7 +156,7 @@ export async function reserveItem(ctx, b) {
   const parts = allocate(lots, need, Math.floor((need * s.bonus_max_order_pct) / 100), canUseBonus);
   const have = sum(parts);
   if (have < need) throw new ApiError(402, 'insufficient_credits', 'Not enough credits for this.', { price_credits: need, usable_credits: have, short_by: need - have });
-  const { holdId, expiresAt } = await placeHold(ctx, s, acc, parts, { orderRef, orderMinor: 0, cur: 'CRD', credits: need, cashDue: 0, product, item });
+  const { holdId, expiresAt } = await placeHold(ctx, s, acc, parts, { orderRef, orderMinor: 0, cur: 'CRD', credits: need, cashDue: 0, product, item, applyMeta: cleanApplyMeta(b) });
   return { hold_id: holdId, credits: need, product, item, expires_at: expiresAt };
 }
 
@@ -200,7 +201,9 @@ export async function capture(ctx, b) {
     await addPaid(ctx, h.account_id, creditsFromMinor(h.rate_inr ? { ...s, credits_per_usd: h.rate_cpu, inr_paise_per_usd: h.rate_inr } : s, h.currency, h.cash_due_minor));
   }
   await emit(ctx, 'spend.captured', { hold_id: h.id, account_id: h.account_id, order_ref: h.order_ref, credit_applied: h.credits, cash_due_minor: h.cash_due_minor, payment_ref: payRef });
-  return { hold_id: h.id, status: 'captured', credit_applied: h.credits, cash_due_minor: h.cash_due_minor };
+  // Credits applied to an item get their Moneypenny credit transaction ID (MPC-<CODE>-<YYYYMMDD>-<NNNNNN>), returned here and kept for ever.
+  const mpc = h.product ? await mintMpc(ctx, h) : null;
+  return { hold_id: h.id, status: 'captured', credit_applied: h.credits, cash_due_minor: h.cash_due_minor, ...(mpc ?? {}) };
 }
 
 /** Puts held credits back. Credits that came from a reversed (charged-back) payment are NOT restored. */

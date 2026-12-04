@@ -6,6 +6,7 @@ import { ensureAccount, findAccount, addPaid, emailOrThrow } from './accounts.js
 import { post } from './ledger.js';
 import { emit } from './outbox.js';
 import { audit } from './audit.js';
+import { issueInvoice, cleanMeta, mergeMeta } from './invoice/engine.js';
 
 // Event names that look like plain browsing never earn credit (rule creation checks the same test).
 const VISIT_TOKEN = /^(visit|view|login|logout|click|brows|scroll|impress|pageload|pageview|heartbeat|session|ping|load|pv)/;
@@ -170,10 +171,13 @@ export async function creditPurchase(ctx, b, { lock = null, fixedPrice = false }
   if (noted && noted.payer_canon !== canonEmail(emailOrThrow(b.email))) throw new ApiError(409, 'payment_conflict', 'That payment was made by someone else.');
   const acc = await ensureAccount(ctx, b.email);
   await claimPaymentRef(ctx, payRef, 'purchase');
+  const opening = (await ctx.db.first('SELECT COALESCE(SUM(remaining),0) n FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?)', ctx.tenantId, acc.id, ctx.now())).n;
   const lotId = await createLot(ctx, { accountId: acc.id, bucket: 'bought', amount, source: 'purchase', sourceRef: payRef, origin: payRef, expiresAt: expiryFor(s, 'bought', ctx.now()), paidMinor, currency, kind: 'purchase', extRef: payRef, ...(lock || {}) });
   await addPaid(ctx, acc.id, amount);
   await emit(ctx, 'credit.added', { account_id: acc.id, bucket: 'bought', amount, ref: payRef, lot_id: lotId });
-  return { lot_id: lotId, account_id: acc.id, credited: amount };
+  // The invoice of a verified payment, once (docs/INVOICE-SPEC.md). Made here because this is the one place a verified payment becomes credits.
+  const inv = await issueInvoice(ctx, { lotId, paymentRef: payRef, orderRef: b.order_ref ?? null, account: acc, currency, paidMinor, credits: amount, openingCredits: opening, meta: mergeMeta(cleanMeta({ ...b, rzp_payment_id: b.payment_ref }), cleanMeta(b.invoice)) });
+  return { lot_id: lotId, account_id: acc.id, credited: amount, ...(inv.number ? { invoice_id: inv.id, invoice_number: inv.number } : { invoice_pending: true }) };
 }
 
 // ---------- credit in: earning events ----------
