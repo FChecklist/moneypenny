@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 - 2026-12-04 (invoice engine fix round 2, not deployed)
+- Signed invoice view link now expires: the expiry (default 30 days) is inside the signed data and in the URL (`/inv/<id>?e=<seconds>&s=<sig>`). An expired link, a changed or missing expiry and an old-style link all get the same 404 as a bad signature. Every pull answer, webhook and e-mail carries a fresh link.
+- Rajat Sir (`startup`) now has registry code COA, so its applied items get `MPC-COA-YYYYMMDD-NNNNNN`. Its mailbox rajat@rajatsir.com is ready (tested both ways 4 Dec 2026): its e-mail is sent. PROJEXA (zara@) and Veridian stay held.
+- Invoice and MPC reads are refused (403 `key_not_bound`) for any non-admin key that is not bound to a product; a bound key reads only its own product. `product_required` is no longer returned. Each product key must be issued bound before go-live (docs/INVOICE-API.md, section 8). Contract regenerated.
+- Tests: the word guard now also rejects city names, and the invoice footer lines are checked exactly.
+
 ## 0.3.0 - 2026-12-04 (invoice engine, not deployed)
 - ONE invoice engine for all products (docs/INVOICE-SPEC.md, docs/INVOICE-API.md). Product table `src/invoice/products.js` (housie, bingo, hoa, rwa, projects, startup, dpdp): adding a product = adding a row.
 - An invoice is made once per verified payment (in `creditPurchase`, reached by `rail/confirm` and `credit_purchase`), never for an unpaid or refused one. Numbers `ITS/IN|EX/YYYY-YY/NNNNNN` by Indian financial year, gapless, series by payment currency only; `CN-IN`/`CN-EX` reserved. Invoices cannot be updated or deleted (triggers).

@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
 import { createApiKey } from '../src/auth.js';
+import { viewSig, VIEW_TTL } from '../src/invoice/delivery.js';
 import { hmacHex } from '../src/util.js';
 import { PRODUCTS, productRow, productCode } from '../src/invoice/products.js';
 import { nextNumber, seriesFor, fyOf, issueInvoice, mulDiv } from '../src/invoice/engine.js';
@@ -30,6 +31,8 @@ const html = async (s, id) => {
   assert.equal(r.status, 200);
   return r.text();
 };
+/** An API key made for one product (or none), with a client. */
+const keyFor = async (s, product, scope = 'api') => s.mk(await s.db.tx((t) => createApiKey({ db: t, tenantId: 'demo', now: s.now, master: s.master, actor: 'test' }, { scope, product })));
 const addCatalogue = (s, product, item, credits) => s.admin.put('/v1/admin/catalogue', { product, item, credits });
 const apply = async (s, { email, product = 'housie', item = 'game_standard', ref, extra = {} }) => {
   const h = await s.api.post('/v1/spend/reserve_item', { email, product, item, order_ref: ref ?? `use-${++n}`, ...extra });
@@ -48,7 +51,7 @@ test('the product table has the 7 rows of the spec, each with its own header, we
     hoa: ['TOWNHALL RECORDS', 'hoa.townhall-records.com', 'lisa@townhall-records.com', 'TWN'],
     rwa: ['TOWNHALL RECORDS', 'townhall-records.com', 'riya@townhall-records.com', 'TWN'],
     projects: ['PROJEXA', 'projexa-ai.com', 'zara@projexa-ai.com', 'PRJ'],
-    startup: ['RAJAT SIR', 'rajatsir.com', 'rajat@rajatsir.com', null],
+    startup: ['RAJAT SIR', 'rajatsir.com', 'rajat@rajatsir.com', 'COA'],
     dpdp: ['VERIDIAN', 'veridian-aios.com', null, 'DPD'],
   };
   for (const [k, [h, w, m, c]] of Object.entries(want)) {
@@ -162,7 +165,7 @@ test('every item credits are applied to gets its own MPC ID: right shape, unique
   assert.match(c3.mpc_txn_id, new RegExp(`^MPC-LDR-${day}-000001$`));
   assert.equal(new Set([c1.mpc_txn_id, c2.mpc_txn_id, c3.mpc_txn_id]).size, 3);
   // the same hold never gets a second ID, and a lost answer can be recovered
-  const back = await s.api.get(`/v1/mpc_txn?hold_id=${c1.hold_id}&product=housie`);
+  const back = await (await keyFor(s, 'housie')).get(`/v1/mpc_txn?hold_id=${c1.hold_id}`);
   assert.equal(back.body.transactions.length, 1);
   assert.equal(back.body.transactions[0].id, c1.mpc_txn_id);
   assert.equal(back.body.transactions[0].credits, 2800);
@@ -177,13 +180,21 @@ test('every item credits are applied to gets its own MPC ID: right shape, unique
   await assert.rejects(s.db.run('DELETE FROM mpc_txn WHERE id = ?', c1.mpc_txn_id), /never reused/);
 });
 
-test('an unconfirmed registry code or an unknown product gets no MPC ID, never a made-up one', async () => {
+test('Rajat Sir (startup) gets an MPC ID with the registry code COA', async () => {
   const s = await setup();
   await addCatalogue(s, 'startup', 'session', 100);
+  const p = await pay(s, { product: 'startup', credits: 1000 });
+  const day = new Date(s.clock.t + IST).toISOString().slice(0, 10).replaceAll('-', '');
+  const c = await apply(s, { email: p.email, product: 'startup', item: 'session', extra: { item_id: 'BK-1', item_name: 'Pitch clinic' } });
+  assert.match(c.mpc_txn_id, new RegExp('^MPC-COA-' + day + '-\\d{6}$'));
+  assert.equal(c.mpc_txn_id, 'MPC-COA-' + day + '-000001');
+  assert.equal(c.mpc_note ?? null, null);
+});
+
+test('an unknown product gets no MPC ID, never a made-up one', async () => {
+  const s = await setup();
   await addCatalogue(s, 'demo_product', 'thing', 100);
   const p = await pay(s, { product: 'startup', credits: 1000 });
-  const c = await apply(s, { email: p.email, product: 'startup', item: 'session' });
-  assert.equal(c.mpc_txn_id, null); assert.equal(c.mpc_note, 'registry_code_not_confirmed');
   const d = await apply(s, { email: p.email, product: 'demo_product', item: 'thing' });
   assert.equal(d.mpc_txn_id, null); assert.equal(d.mpc_note, 'product_not_in_invoice_table');
   assert.equal((await s.db.first('SELECT COUNT(*) n FROM mpc_txn')).n, 0);
@@ -223,6 +234,8 @@ test('totals add up on the invoice and on the credit statement, in credits and i
 
 // ---------- every product renders with its own words only ----------
 const ADDRESS_WORDS = /\b(address|street|road|lane|pin ?code|postal|post code|zip|floor|building|apartment|flat no|city|district)\b/i;
+// Place names are not address words, so they are listed on their own: no city may appear on an invoice.
+const PLACE_WORDS = /\b(mumbai|bombay|delhi|new delhi|bengaluru|bangalore|chennai|kolkata|calcutta|hyderabad|pune|ahmedabad|surat|jaipur|lucknow|kanpur|nagpur|indore|bhopal|gurgaon|gurugram|noida|chandigarh|kochi|cochin|thane|patna|vadodara)\b/i;
 const OTHER = (key) => {
   const own = productRow(key);
   const others = PRODUCTS.filter((p) => p.header !== own.header);
@@ -246,6 +259,13 @@ test('all 7 product rows render with only their own brand words, the exact foote
       assert.ok(out.includes(row.website), `${row.key} ${label}: website`);
       if (row.mailbox) assert.ok(out.includes(row.mailbox), `${row.key} ${label}: mailbox`);
       assert.ok(out.includes('India'), `${row.key} ${label}: India`);
+      // the footer lines are exact: nothing (no city, no street) can be added to them
+      const mb = row.mailbox ? (label === 'page' ? ' &nbsp;·&nbsp; &#9993; ' : ' · ') + row.mailbox : '';
+      const webLine = label === 'page' ? '<div class="web">&#127760; ' + row.website + mb + ' &nbsp;·&nbsp; India</div>' : row.website + mb + ' · India';
+      const ownLine = label === 'page' ? '<div class="own">' + row.header + ' is a brand owned by IT SERVICES BY RAJAT AGARWAL</div>' : row.header + ' is a brand owned by IT SERVICES BY RAJAT AGARWAL';
+      const lines = out.split('\n').map((l) => l.trim());
+      assert.ok(lines.includes(webLine), row.key + ' ' + label + ': exact website line');
+      assert.ok(lines.includes(ownLine), row.key + ' ' + label + ': exact owner line');
       assert.ok(out.includes('This invoice is issued after payment is received and is made by computer.'));
       assert.ok(label === 'page' ? out.includes('&#2407;&#2409;&#2415;') : out.includes('१३९'), `${row.key} ${label}: 139 mark`);
       for (const [, k] of row.fields) assert.ok(out.includes(`Val-${k}`), `${row.key} ${label}: item field ${k}`);
@@ -259,6 +279,7 @@ test('all 7 product rows render with only their own brand words, the exact foote
       }
       // wording rules
       assert.ok(!ADDRESS_WORDS.test(out.replace(/<[^>]*>/g, ' ')), `${row.key} ${label}: address word`);
+      assert.ok(!PLACE_WORDS.test(out.replace(/<[^>]*>/g, ' ')), `${row.key} ${label}: place name`);
       assert.ok(!/\bfree\b/i.test(out.replace(/<style[\s\S]*?<\/style>/g, '')), `${row.key} ${label}: "free"`);
       assert.ok(!/GST/i.test(out), `${row.key} ${label}: GST line`);
       assert.ok(!/[☐☑☒]|type="checkbox"/.test(out), `${row.key} ${label}: tick box`);
@@ -328,7 +349,7 @@ test('the product receives its invoice by signed webhook (retried) and by pull; 
   assert.equal(body.type, 'invoice.issued');
   assert.equal(body.data.invoice.number, p.confirm.invoice_number);
   assert.equal(body.data.invoice.brand.header, 'TOWNHALL RECORDS');
-  assert.match(body.data.view_url, /\/inv\/inv_[a-f0-9]{32}\?s=[a-f0-9]{32}$/);
+  assert.match(body.data.view_url, /\/inv\/inv_[a-f0-9]{32}\?e=\d{9,12}&s=[a-f0-9]{32}$/);
   const secret = hoaHook.body.secret;
   assert.equal(last.headers['x-mnp-signature'], await hmacHex(secret, `${last.headers['x-mnp-timestamp']}.${last.body}`), 'the webhook is signed');
   assert.notEqual(last.headers['x-mnp-signature'], await hmacHex(rwaHook.body.secret, `${last.headers['x-mnp-timestamp']}.${last.body}`));
@@ -351,10 +372,41 @@ test('the product receives its invoice by signed webhook (retried) and by pull; 
   assert.equal(one.body.invoice.number, p.confirm.invoice_number);
   assert.equal((await hoa.get(`/v1/invoices?email=${p.email}`)).body.invoices.length, 1);
   assert.equal((await hoa.get('/v1/invoices?email=nobody@x.com')).body.invoices.length, 0);
-  // an unbound key must name its product
-  assert.equal((await s.api.get('/v1/invoices')).status, 400);
-  assert.equal((await s.api.get('/v1/invoices?product=rwa')).body.invoices.length, 1);
-  assert.equal((await s.api.get('/v1/invoices?product=zzz')).status, 400);
+  // an admin key may still name any product, or none
+  assert.equal((await s.admin.get('/v1/invoices?product=rwa')).body.invoices.length, 1);
+  assert.equal((await s.admin.get('/v1/invoices?product=zzz')).status, 400);
+  assert.ok((await s.admin.get('/v1/invoices')).body.invoices.length >= 2);
+});
+
+test('a key that is not bound to a product cannot read invoices or MPC IDs; a bound key sees only its own product; admin sees all', async () => {
+  const s = await setup();
+  await addCatalogue(s, 'hoa', 'record', 200);
+  const a = await pay(s, { product: 'hoa', credits: 1000 });
+  const b = await pay(s, { product: 'rwa', credits: 1000 });
+  const held = await s.api.post('/v1/spend/reserve_item', { email: a.email, product: 'hoa', item: 'record', order_ref: 'use-a1' });
+  const cap = await s.api.post('/v1/spend/capture', { hold_id: held.body.hold_id });
+  // unbound api key and unbound read key: refused on every route, with or without product=
+  for (const who of [s.api, s.read]) {
+    for (const path of ['/v1/invoices', '/v1/invoices?product=hoa', '/v1/invoices?product=rwa', '/v1/invoices/' + a.confirm.invoice_id, '/v1/invoices/' + b.confirm.invoice_id, '/v1/mpc_txn?hold_id=' + held.body.hold_id, '/v1/mpc_txn?product=hoa&email=' + a.email]) {
+      const r = await who.get(path);
+      assert.equal(r.status, 403, path + ' -> ' + r.status);
+      assert.equal(JSON.stringify(r.body).includes('key_not_bound'), true, path);
+    }
+  }
+  // a key bound to A reads A, never B
+  const hoaKey = await keyFor(s, 'hoa'); const rwaKey = await keyFor(s, 'rwa', 'read');
+  assert.equal((await hoaKey.get('/v1/invoices/' + a.confirm.invoice_id)).status, 200);
+  assert.equal((await hoaKey.get('/v1/invoices/' + b.confirm.invoice_id)).status, 403);
+  assert.equal((await hoaKey.get('/v1/invoices?product=rwa')).status, 403);
+  assert.equal((await hoaKey.get('/v1/mpc_txn?hold_id=' + held.body.hold_id)).body.transactions.length, 1);
+  assert.equal((await hoaKey.get('/v1/mpc_txn?product=rwa&email=' + b.email)).status, 403);
+  assert.equal((await rwaKey.get('/v1/invoices/' + a.confirm.invoice_id)).status, 403);
+  assert.equal((await rwaKey.get('/v1/mpc_txn?hold_id=' + held.body.hold_id)).body.transactions.length, 0);
+  // admin still reads everything
+  assert.equal((await s.admin.get('/v1/invoices/' + a.confirm.invoice_id)).status, 200);
+  assert.equal((await s.admin.get('/v1/invoices/' + b.confirm.invoice_id)).status, 200);
+  assert.equal((await s.admin.get('/v1/mpc_txn?hold_id=' + held.body.hold_id)).body.transactions[0].id, cap.body.mpc_txn_id);
+  assert.equal((await s.admin.get('/v1/invoices')).body.invoices.length, 2);
 });
 
 test('an item applied after the invoice reaches the product as invoice.credits_applied, with its MPC ID', async () => {
@@ -385,7 +437,48 @@ test('the signed view link opens the invoice; a wrong or missing signature opens
   assert.match(text.headers.get('content-type'), /text\/plain/);
   assert.equal((await s.app.fetch(new Request(view_url.replace(/s=[a-f0-9]{32}/, 's=' + '0'.repeat(32))))).status, 404);
   assert.equal((await s.app.fetch(new Request(view_url.split('?')[0]))).status, 404);
-  assert.equal((await s.app.fetch(new Request(`https://x.test/inv/inv_${'a'.repeat(32)}?s=${'0'.repeat(32)}`))).status, 404);
+  assert.equal((await s.app.fetch(new Request('https://x.test/inv/inv_' + 'a'.repeat(32) + '?e=' + (Math.floor(s.clock.t / 1000) + 1000) + '&s=' + '0'.repeat(32)))).status, 404);
+  // the old kind of link (no expiry in it) opens nothing
+  const oldSig = (await hmacHex(s.master, 'mnp-inv-view:' + p.confirm.invoice_id)).slice(0, 32);
+  assert.equal((await s.app.fetch(new Request(view_url.split('?')[0] + '?s=' + oldSig))).status, 404);
+});
+
+test('the signed view link expires after 30 days; a changed expiry is refused; the pull API issues a fresh link', async () => {
+  const s = await setup();
+  const p = await pay(s);
+  const id = p.confirm.invoice_id;
+  const { view_url } = await fullOf(s, id);
+  const u = new URL(view_url);
+  const exp = Number(u.searchParams.get('e'));
+  assert.equal(VIEW_TTL, 30 * 86400000);
+  assert.equal(exp, Math.floor((s.clock.t + VIEW_TTL) / 1000), 'default expiry is 30 days');
+  // valid now, and still valid on the last moment
+  assert.equal((await s.app.fetch(new Request(view_url))).status, 200);
+  s.clock.t = exp * 1000;
+  assert.equal((await s.app.fetch(new Request(view_url))).status, 200);
+  // expired: the same 404 as a bad signature
+  s.clock.t = exp * 1000 + 1;
+  const late = await s.app.fetch(new Request(view_url));
+  const bad = await s.app.fetch(new Request(view_url.replace(/s=[a-f0-9]{32}/, 's=' + '0'.repeat(32))));
+  assert.equal(late.status, 404);
+  assert.equal(await late.text(), await bad.text());
+  assert.equal((await s.app.fetch(new Request(view_url + '&f=text'))).status, 404);
+  // a changed expiry is refused (the expiry is inside the signature), earlier or later
+  for (const e of [exp + 86400 * 365, exp - 1, exp + 1]) {
+    const v = new URL(view_url); v.searchParams.set('e', String(e));
+    assert.equal((await s.app.fetch(new Request(v))).status, 404, 'e=' + e);
+  }
+  const noE = new URL(view_url); noE.searchParams.delete('e');
+  assert.equal((await s.app.fetch(new Request(noE))).status, 404);
+  // a link signed for a past time is refused even though its signature is right
+  const past = Math.floor(s.clock.t / 1000) - 10;
+  assert.equal((await s.app.fetch(new Request(u.origin + '/inv/' + id + '?e=' + past + '&s=' + await viewSig(s.master, id, past)))).status, 404);
+  // the pull API issues a fresh link that works again
+  const fresh = (await fullOf(s, id)).view_url;
+  assert.notEqual(fresh, view_url);
+  assert.equal(Number(new URL(fresh).searchParams.get('e')), Math.floor((s.clock.t + VIEW_TTL) / 1000));
+  assert.equal((await s.app.fetch(new Request(fresh))).status, 200);
+  assert.ok((await invoices(s)).every((i) => new URL(i.view_url).searchParams.get('e') === new URL(fresh).searchParams.get('e')));
 });
 
 // ---------- delivery to the person: e-mail from the product's own mailbox ----------
@@ -408,7 +501,7 @@ test('the e-mail leaves from THAT product\'s mailbox, with HTML and plain text; 
       assert.ok(m.from.includes(row.mailbox));
       assert.match(m.subject, new RegExp(made[row.key].confirm.invoice_number.replaceAll('/', '\\/')));
       assert.ok(m.html.includes(row.header) && m.text.includes(row.header));
-      assert.match(m.html, /\/inv\/inv_[a-f0-9]{32}\?s=/); assert.match(m.text, /\/inv\/inv_[a-f0-9]{32}\?s=/);
+      assert.match(m.html, /\/inv\/inv_[a-f0-9]{32}\?e=\d+&(amp;)?s=/); assert.match(m.text, /\/inv\/inv_[a-f0-9]{32}\?e=\d+&s=/);
       assert.equal(m.headers['Auto-Submitted'], 'auto-generated');
     } else assert.ok(!m, `${row.key}: mailbox not set up, so nothing is sent`);
   }
@@ -416,16 +509,16 @@ test('the e-mail leaves from THAT product\'s mailbox, with HTML and plain text; 
     const row = PRODUCTS.find((p) => m.from.includes(p.mailbox ?? '\u0000'));
     assert.ok(row && m.html.includes(row.header));
   }
-  assert.equal(r.held, 3); // projects, startup, dpdp
+  assert.equal(r.held, 2); // projects, dpdp (Rajat Sir's mailbox was tested on 4 Dec, so it is sent)
   const held = await s.db.all("SELECT product, status, last_error, from_addr FROM invoice_delivery WHERE channel = 'email' AND status = 'held' ORDER BY product");
-  assert.deepEqual(held.map((h) => h.product), ['dpdp', 'projects', 'startup']);
+  assert.deepEqual(held.map((h) => h.product), ['dpdp', 'projects']);
   assert.ok(held.every((h) => h.last_error === 'mailbox_not_set_up' && h.from_addr === null));
   const log = (await s.admin.get('/v1/admin/audit?limit=100')).body.entries.filter((e) => e.action === 'invoice.mail_held');
-  assert.equal(log.length, 3, 'a held e-mail is logged');
+  assert.equal(log.length, 2, 'a held e-mail is logged');
   // held rows stay held, and go out once the mailbox is set up and a sender exists (no mail sender = held too)
   s.clock.t += 61 * 60000;
   await s.app.deliverInvoices('demo');
-  assert.equal(mails.length, 4);
+  assert.equal(mails.length, 5);
 });
 
 test('without a mail sender every e-mail is held, and the invoice is still stored and sent to the product', async () => {

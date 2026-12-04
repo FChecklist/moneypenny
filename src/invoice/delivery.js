@@ -1,7 +1,7 @@
 // Delivery of an invoice, after it is made: (a) to the product by signed webhook, (b) to the person by e-mail from THAT
 // product's own brand mailbox. Both go through invoice_delivery rows (an outbox): retried with back-off, never lost.
 // The network calls happen outside the database transaction.
-import { hmacHex, MIN } from '../util.js';
+import { hmacHex, MIN, DAY } from '../util.js';
 import { audit } from '../audit.js';
 import { webhookSecret } from '../outbox.js';
 import { productRow } from './products.js';
@@ -11,9 +11,18 @@ import { renderHtml, renderText, emailSubject } from './render.js';
 const MAX_ATTEMPTS = 10;
 const LEASE = 10 * MIN; // a row being sent is invisible to a second run for this long
 
-/** The signature in an invoice link: only Moneypenny can make it (HMAC of the invoice id with the master secret). */
-export const viewSig = async (master, id) => (await hmacHex(master, `mnp-inv-view:${id}`)).slice(0, 32);
-export const viewUrl = async (base, master, id) => `${String(base).replace(/\/$/, '')}/inv/${id}?s=${await viewSig(master, id)}`;
+/** How long a signed invoice link works: 30 days from the moment it is issued. Every pull answer and every e-mail carries a fresh one. */
+export const VIEW_TTL = 30 * DAY;
+
+/** The expiry written in a link: whole seconds since 1970. */
+export const viewExp = (nowMs, ttl = VIEW_TTL) => Math.floor((nowMs + ttl) / 1000);
+
+/** The signature in an invoice link: only Moneypenny can make it (HMAC of the invoice id AND the expiry, with the master secret). */
+export const viewSig = async (master, id, exp) => (await hmacHex(master, `mnp-inv-view:${id}:${exp}`)).slice(0, 32);
+/** A link with a given expiry (seconds). */
+export const viewUrlAt = async (base, master, id, exp) => `${String(base).replace(/\/$/, '')}/inv/${id}?e=${exp}&s=${await viewSig(master, id, exp)}`;
+/** A fresh link, good for VIEW_TTL from nowMs. */
+export const viewUrl = (base, master, id, nowMs) => viewUrlAt(base, master, id, viewExp(nowMs));
 
 /** E-mail through Resend, the same provider and call IT Services uses (api.resend.com/emails). The caller chooses From; this never does. */
 export function resendMailer(apiKey, fetchFn = globalThis.fetch) {
@@ -40,7 +49,7 @@ const safeErr = (e) => String((e && e.message) || e || 'error').replace(/[^A-Za-
 export async function webhookPayload(ctx, d, base, master) {
   const inv = await ctx.db.first('SELECT * FROM invoice WHERE id = ?', d.invoice_id);
   const view = await invoiceView(ctx, inv);
-  const data = { invoice: view, summary: invoiceSummary(inv), view_url: await viewUrl(base, master, inv.id) };
+  const data = { invoice: view, summary: invoiceSummary(inv), view_url: await viewUrl(base, master, inv.id, ctx.now()) };
   if (d.event === 'invoice.credits_applied') data.mpc_txn_id = d.ref;
   return { id: d.id, type: d.event, created_at: d.created_at, data };
 }
@@ -61,7 +70,7 @@ export async function deliverInvoices(app, tenantId, { limit = 25 } = {}) {
       await t.run('UPDATE invoice_delivery SET next_at = ? WHERE id = ?', now() + LEASE, d.id);
       const inv = await t.first('SELECT * FROM invoice WHERE id = ?', d.invoice_id);
       const view = await invoiceView(ctx, inv);
-      const link = await viewUrl(app.publicUrl, master, inv.id);
+      const link = await viewUrl(app.publicUrl, master, inv.id, now());
       const eps = d.channel === 'webhook' ? await t.all("SELECT id, url FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active' AND product = ?", tenantId, d.product) : [];
       const payload = d.channel === 'webhook' ? await webhookPayload(ctx, d, app.publicUrl, master) : null;
       const secrets = Object.fromEntries(await Promise.all(eps.map(async (e) => [e.id, await webhookSecret(master, e.id)])));

@@ -4,7 +4,7 @@
 // key        the name a product sends in `product` (also the name used in invoice and webhook answers)
 // aliases    other names the same row answers to (a price-list product name, a registry code in lower case)
 // codes      the registry code(s) used in the Moneypenny credit transaction ID (MPC-<CODE>-...). `default` is used when
-//            the call names no variant. A code that is not confirmed is null: no ID is made until the owner confirms it.
+//            the call names no variant. A code that is not confirmed would be null: no ID is made until the owner confirms it.
 // header     the brand as printed in capitals on the invoice and in "<BRAND> is a brand owned by ..."
 // name       the brand as it reads in a sentence
 // tagline    the line under the header. null = none supplied yet (the line is left out; nothing is made up)
@@ -52,9 +52,9 @@ export const PRODUCTS = [
     itemLabel: 'Project', fields: [['Project name', 'name'], ['Project ID', 'id'], ['Module', 'module']], usage: 'projects', credit_word: 'prepaid credits', next_use: 'later use', thanks: 'Thank you for choosing us.', currencyHint: 'INR',
   },
   {
-    key: 'startup', aliases: ['rajatsir', 'rajat-sir'], codes: { default: null }, // registry code still to be confirmed in PRODUCT-REGISTRY: no MPC ID is made until it is
+    key: 'startup', aliases: ['rajatsir', 'rajat-sir'], codes: { default: 'COA' }, // registry code COA, from the owner's invoice spec (section 2)
     header: 'RAJAT SIR', name: 'Rajat Sir', tagline: null, logo: 'rajat-sir',
-    website: 'rajatsir.com', mailbox: 'rajat@rajatsir.com', mailReady: false, // mailbox not set up yet
+    website: 'rajatsir.com', mailbox: 'rajat@rajatsir.com', mailReady: true, // send and receive tested both ways on 4 Dec 2026, 22:20 IST
     itemLabel: 'Programme', fields: [['Programme name', 'name'], ['Booking ID', 'id'], ['Session date', 'date']], usage: 'programmes', credit_word: 'prepaid credits', next_use: 'later use', thanks: 'Thank you for choosing us.', currencyHint: 'INR',
   },
   {

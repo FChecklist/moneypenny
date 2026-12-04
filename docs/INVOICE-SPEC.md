@@ -36,7 +36,7 @@ Legal seller on every invoice: **IT SERVICES BY RAJAT AGARWAL** (the one payee).
 | HOA (USA) — Townhall Records | TWN (HOA market) | TOWNHALL RECORDS | hoa.townhall-records.com | lisa@townhall-records.com | Association: name, record ID, module (voter list / attendance / meetings / elections) |
 | RWA / AOA (India) — Townhall Records | TWN (RWA market) | TOWNHALL RECORDS | townhall-records.com | riya@townhall-records.com | Society: name, record ID, module |
 | Projects — PROJEXA | PRJ | PROJEXA | projexa-ai.com | zara@projexa-ai.com (not set up yet) | Project: name, project ID, module |
-| Startup — Rajat Sir | code to confirm in PRODUCT-REGISTRY | RAJAT SIR | rajatsir.com | rajat@rajatsir.com (not set up yet) | Programme: name, booking ID, session date |
+| Startup — Rajat Sir | COA | RAJAT SIR | rajatsir.com | rajat@rajatsir.com (tested both ways 4 Dec 2026) | Programme: name, booking ID, session date |
 | DPDP — Veridian | DPD | VERIDIAN | veridian-aios.com | jia@ (one sending+receiving address still to be fixed) | Firm: name, engagement ID, service |
 Each row also holds: logo file, tagline, default currency hint. Codes come from marketing-ledger `registry/PRODUCT-REGISTRY.md`; never put a code in place of the brand name. A mailbox not set up yet → the invoice is still made and shown in the product; e-mail waits (logged), never sent from another brand's address.
 

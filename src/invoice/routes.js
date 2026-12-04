@@ -5,11 +5,12 @@ import { findAccount } from '../accounts.js';
 import { productRow } from './products.js';
 import { issueInvoice, invoiceView, invoiceSummary, mpcOut, cleanMeta, fyOf, SERIES } from './engine.js';
 import { renderHtml, renderText } from './render.js';
-import { viewSig, viewUrl, deliverInvoices, requeueFailed } from './delivery.js';
+import { viewSig, viewUrl, viewUrlAt, deliverInvoices, requeueFailed } from './delivery.js';
 
 /**
  * Which product's invoices this caller may see. A key made for one product sees only that product. An admin key may name any
- * product or none (all). Any other key must name the product it asks about.
+ * product or none (all). Any other key that is not made for a product is REFUSED (403 key_not_bound): until a product key is
+ * issued bound to its product, it could read every other product's invoices and MPC IDs.
  */
 export async function scopeProduct(ctx, asked) {
   const row = asked ? productRow(asked) : null;
@@ -20,8 +21,7 @@ export async function scopeProduct(ctx, asked) {
     return k.product;
   }
   if (ctx.scope === 'admin') return row?.key ?? null;
-  if (!row) throw new ApiError(400, 'product_required', 'Say which product: product=<name>.');
-  return row.key;
+  throw new ApiError(403, 'key_not_bound', 'This key is not made for one product, so it cannot read invoices. Ask for a key bound to your product.');
 }
 
 const lim = (v) => Math.min(Math.max(Number(v) || 50, 1), 100);
@@ -35,7 +35,7 @@ export async function listInvoices(ctx, q, base, master) {
     ctx.tenantId, ...(product ? [product] : []), ...(email ? [email] : []), ...(q.get('before') ? [Number(q.get('before'))] : []), lim(q.get('limit')),
   );
   const invoices = [];
-  for (const r of rows) invoices.push({ ...invoiceSummary(r), view_url: await viewUrl(base, master, r.id) });
+  for (const r of rows) invoices.push({ ...invoiceSummary(r), view_url: await viewUrl(base, master, r.id, ctx.now()) });
   return { invoices };
 }
 
@@ -44,7 +44,7 @@ export async function getInvoice(ctx, id, base, master) {
   const row = await ctx.db.first('SELECT * FROM invoice WHERE tenant_id = ? AND id = ?', ctx.tenantId, id);
   if (!row) throw new ApiError(404, 'no_invoice', 'No such invoice.');
   await scopeProduct(ctx, row.product); // 403 when the key belongs to another product
-  return { invoice: await invoiceView(ctx, row), view_url: await viewUrl(base, master, row.id) };
+  return { invoice: await invoiceView(ctx, row), view_url: await viewUrl(base, master, row.id, ctx.now()) };
 }
 
 /** GET /v1/mpc_txn?hold_id= or ?product=&email= : the Moneypenny credit transaction IDs. */
@@ -102,18 +102,22 @@ export async function runDelivery(ctx, b, app) {
 }
 
 // ---------- the signed view link (no key: the signature is the key) ----------
-/** GET /inv/{id}?s=<sig>&f=html|text . Same answer for an unknown invoice and a wrong signature. */
+/** GET /inv/{id}?e=<expiry seconds>&s=<sig>&f=html|text . Same 404 for an unknown invoice, a wrong signature and an expired link. */
 export async function viewResponse(app, url) {
   const m = url.pathname.match(/^\/inv\/(inv_[a-f0-9]{32})$/);
   const notFound = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   if (!m) return notFound();
   const sig = url.searchParams.get('s') || '';
-  if (!safeEqual(sig, await viewSig(app.master, m[1]))) return notFound();
+  const e = url.searchParams.get('e') || '';
+  if (!/^\d{1,12}$/.test(e)) return notFound();
+  const exp = Number(e);
+  if (!safeEqual(sig, await viewSig(app.master, m[1], exp))) return notFound(); // the expiry is inside the signature: a changed expiry fails here
+  if (app.now() > exp * 1000) return notFound(); // expired
   const row = await app.db.first('SELECT * FROM invoice WHERE id = ?', m[1]);
   if (!row) return notFound();
   const ctx = { db: app.db, tenantId: row.tenant_id, now: app.now, master: app.master };
   const v = await invoiceView(ctx, row);
-  const link = await viewUrl(app.publicUrl, app.master, row.id);
+  const link = await viewUrlAt(app.publicUrl, app.master, row.id, exp); // same expiry: opening a link never extends it
   const text = url.searchParams.get('f') === 'text';
   const headers = { 'content-type': text ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" };
   return new Response(text ? renderText(v, { link }) : renderHtml(v, { mode: 'page' }), { status: 200, headers });

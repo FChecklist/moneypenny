@@ -58,14 +58,14 @@ Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, releas
 <ts>
 <body>`). A signed call works once. Actions: `create_tenant {name}` (only while no tenant exists; the keys are shown once), `issue_key {scope, label, tenant_id?}`, `revoke_key {key_id}`, `set_rate {rate, reason}` (INR per US$1; refused if outside 10-500 or more than 50% from the current rate). The global off-switch also stops `create_tenant`, `issue_key` and `set_rate`; `revoke_key` always works. Use `node scripts/setup.js <url> '<json>'` with `MNP_MASTER_SECRET` set in the environment.
 
-## Invoice routes (v0.3.0): see docs/INVOICE-API.md
+## Invoice routes (v0.3.1): see docs/INVOICE-API.md
 
 | Call | What |
 |---|---|
-| `GET /v1/invoices?product=&email=` (api, read, admin) | a product pulls its invoices (a key made for one product sees only that product) |
+| `GET /v1/invoices?product=&email=` (api, read, admin) | a product pulls its invoices (the key must be made for one product and sees only that product; an unbound non-admin key gets 403 `key_not_bound`; admin sees all) |
 | `GET /v1/invoices/:id` | one invoice with its credit statement |
 | `GET /v1/mpc_txn?hold_id=` or `?product=&email=` | Moneypenny credit transaction IDs |
-| `GET /inv/:id?s=<sig>` (no key) | signed, print-ready invoice page (`&f=text` for text) |
+| `GET /inv/:id?e=<expiry>&s=<sig>` (no key) | signed, print-ready invoice page, link good for 30 days (`&f=text` for text); expired or altered = 404 |
 
 `buy_credits` takes `product`, `payer_name`, `customer_ref`, `item`; `reserve_item` takes `item_id`, `item_name`, `item_date`, `item_module`; `capture` answers `mpc_txn_id`; `rail/confirm` and `credit_purchase` answer `invoice_number`.
 

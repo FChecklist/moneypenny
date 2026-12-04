@@ -45,7 +45,7 @@ The answer now also carries:
   "mpc": { "id": "MPC-TAM-20261204-000042", "code": "TAM", "product": "housie", "item_id": "Enujzfe", "item_name": "Team party",
            "credits": 2800, "value_minor": 197565, "currency": "INR", "invoice_id": "inv_...", "invoice_number": "ITS/IN/2026-27/000007" } }
 ```
-Store `mpc_txn_id` with the game / item. It is unique for ever. If the product has no confirmed registry code (`startup` today) or its name is not in the table, `mpc_txn_id` is `null` and `mpc_note` says why: never an invented ID. A lost answer is recovered with `GET /v1/mpc_txn?hold_id=...` (or replay the same `Idempotency-Key`).
+Store `mpc_txn_id` with the game / item. It is unique for ever. If the product name is not in the table (or a row has no confirmed registry code), `mpc_txn_id` is `null` and `mpc_note` says why: never an invented ID. A lost answer is recovered with `GET /v1/mpc_txn?hold_id=...` (or replay the same `Idempotency-Key`).
 
 ## 3. What a product receives
 
@@ -56,30 +56,30 @@ Delivery: `POST <url>`, JSON body, headers `x-mnp-event-id` (use it to ignore re
 
 ```json
 { "id": "dlv_...", "type": "invoice.issued", "created_at": 1796377365000,
-  "data": { "invoice": { ...full invoice, see 3.2... }, "summary": { ... }, "view_url": "https://moneypenny.../inv/inv_...?s=..." } }
+  "data": { "invoice": { ...full invoice, see 3.2... }, "summary": { ... }, "view_url": "https://moneypenny.../inv/inv_...?e=<expiry>&s=<signature>" } }
 ```
 Types: `invoice.issued` (once per invoice), `invoice.credits_applied` (an item was applied to this invoice's credits; `data.mpc_txn_id` names it, `data.invoice.statement` is the new statement).
 
 ### 3.2 Pull
 | Call | Answer |
 |---|---|
-| `GET /v1/invoices?product=hoa&email=a@b.com&limit=50&before=<issued_at_ms>` | `{ invoices: [ { id, number, series, fy, kind, invoice_type, product, email, currency, total_minor, credits, issued_at, payment_ref, order_ref, inr_equiv_minor, fx_flag, view_url } ] }`, newest first. `email` optional; `product` required unless the key is made for one product. |
+| `GET /v1/invoices?product=hoa&email=a@b.com&limit=50&before=<issued_at_ms>` | `{ invoices: [ { id, number, series, fy, kind, invoice_type, product, email, currency, total_minor, credits, issued_at, payment_ref, order_ref, inr_equiv_minor, fx_flag, view_url } ] }`, newest first. `email` optional. The key must be made for one product (see below); an admin key may name any product. |
 | `GET /v1/invoices/{id}` | `{ invoice, view_url }`: the whole invoice as data (see below) |
 | `GET /v1/mpc_txn?hold_id=...` or `?product=&email=` | `{ transactions: [ { id, code, product, item_id, item_name, credits, value_minor, currency, invoice_number } ] }` |
 
-A key can be made for one product (setup `issue_key` with `product`): it then sees only that product's invoices (403 `wrong_product` otherwise). Keys without a product must name `product` in every call.
+**Each product key must be issued bound to its product** (setup `issue_key` with `product`) before go-live. A bound key sees only that product's invoices and MPC IDs (403 `wrong_product` for another product). A key that is **not** bound to a product is refused on all three routes (403 `key_not_bound`), with or without `product=`: only an admin key may read across products. See "Deploy notes" below.
 
 `invoice` fields: `number`, `series` (`IN`/`EX`), `fy`, `invoice_type` (`indian`/`foreign`), `product`, `brand` (header, name, website, mailbox, item label and fields: all from the product row), `issued_at`, `order_ref`, `buyer` {name, email, account_ref}, `item`, `payment` {rzp_payment_id, paid_at, currency, amount_minor}, `lines`, `subtotal_minor`, `discount_minor`, `total_minor`, `paid_minor`, `due_minor`, `fx` (foreign only: `inr_equiv_minor`, `rate_x10000`, `rate_source`, `rate_date`, `flag`; `flag: "rate_not_available"` and null amounts when no real rate was on record), and `statement` {opening_credits, purchased_credits, applied[] (each with `mpc_txn_id`), applied_credits, closing_credits, and the same four in value}. Check that always holds: `opening + purchased − applied = closing`, in credits and in value.
 
 ### 3.3 Show page (print / save as PDF)
-`view_url` (from every answer above) opens the print-ready A4 invoice. No login: the signature in the link is the key, so treat the link like the invoice itself. `&f=text` gives the plain-text version. A wrong signature and an unknown invoice both answer 404. **A product should show the invoice by linking to this page**, not by drawing its own.
+`view_url` (from every answer above) opens the print-ready A4 invoice. No login: the signature in the link is the key, so treat the link like the invoice itself. **The link expires 30 days after it was issued**: the expiry (`e`, whole seconds since 1970) is part of the signed data and of the URL, so changing it breaks the signature. A wrong signature, a changed or missing expiry, an expired link and an unknown invoice all answer the same 404. Every pull answer (`GET /v1/invoices`, `/v1/invoices/{id}`) and every webhook carries a **fresh** link, so a product should ask for the invoice again rather than store the link. The link in an e-mail is good for 30 days from sending. `&f=text` gives the plain-text version. **A product should show the invoice by linking to this page**, not by drawing its own.
 
 A PDF file is **not** attached to the e-mail: Moneypenny runs on Cloudflare Workers without a PDF maker, and a hand-made PDF would not match the approved look. The page is built for printing (A4, print style), so "Print → Save as PDF" gives the exact invoice. A PDF attachment can be added later behind the same outbox without changing anything a product does.
 
 ## 4. E-mail to the person
 Sent by Moneypenny, **from that product's own brand mailbox** (`<Brand name> <mailbox>`, from the product row; never another brand's). HTML + plain text, with the signed link. Sent `invoice_mail_delay_minutes` (default 3) after the payment, so an item bought in the same step is already on the statement the mail carries. Provider: Resend (`api.resend.com/emails`, the same as IT Services), key in the secret `RESEND_API_KEY`.
 
-A product whose mailbox is not set up (`mailReady: false` in its row: today `projects`, `startup`, `dpdp`) still gets its invoice by webhook and pull; its e-mail is **held** (`invoice_delivery.status = held`, reason `mailbox_not_set_up`, audit entry `invoice.mail_held`) and goes out once the row is switched to ready. No `RESEND_API_KEY` = every e-mail is held with reason `no_mail_sender`.
+A product whose mailbox is not set up (`mailReady: false` in its row: today `projects` (zara@) and `dpdp` (Veridian); Rajat Sir's rajat@ was tested both ways on 4 Dec 2026 and is ready) still gets its invoice by webhook and pull; its e-mail is **held** (`invoice_delivery.status = held`, reason `mailbox_not_set_up`, audit entry `invoice.mail_held`) and goes out once the row is switched to ready. No `RESEND_API_KEY` = every e-mail is held with reason `no_mail_sender`.
 
 ## 5. What IT Services must send
 `POST /v1/rail/confirm` (purchase key) as today, plus **`paid_at`** (epoch ms Razorpay captured the payment) so the invoice prints the real payment time. The Razorpay payment id in `payment_ref` is printed as the "Razorpay transaction no." exactly as written. Nothing else changes; IT Services never makes or mails an invoice. (IT Services' push path `/v1/game_pay/payment_confirmed` does not exist in Moneypenny yet; when it is built it must pass the same `product`/`item` facts through to the same `creditPurchase` step, which is where the invoice is made.)
@@ -93,3 +93,8 @@ A product whose mailbox is not set up (`mailReady: false` in its row: today `pro
 
 ## 7. Rules the engine enforces
 Invoice per verified payment only, once. Number by Indian financial year (April–March), gapless per series, series by payment currency only (INR → `ITS/IN/…`, else `ITS/EX/…`). An invoice row cannot be updated or deleted (database triggers). No address anywhere, ₹ for INR, no GST line, no "free", footer `<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL`. Credit notes (`ITS/CN-IN/…`, `ITS/CN-EX/…`) have their series reserved; issuing them is not built yet.
+
+## 8. Deploy notes (before go-live)
+- **Issue one key per product, bound to that product.** Use the setup `issue_key` call with `product` set (`housie`, `bingo`, `hoa`, `rwa`, `projects`, `startup`, `dpdp`) and give each product only its own key. Keys that were issued earlier without a product cannot read invoices or MPC IDs any more (403 `key_not_bound`): re-issue them bound, then retire the old ones. Only an admin key reads across products.
+- Invoice links last 30 days and are re-issued on every pull; a product page should fetch the invoice when the person opens their billing page.
+- Rajat Sir (`startup`) uses registry code COA and sends from rajat@rajatsir.com. PROJEXA (zara@) and Veridian (no mailbox yet) stay held until their mailbox is set up and the row says `mailReady: true`.
