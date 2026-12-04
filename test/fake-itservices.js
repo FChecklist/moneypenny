@@ -44,7 +44,7 @@ export function fakeItServices({ packs = DEFAULT_PACKS, razorpayReady = true } =
     const text = typeof init.body === 'string' ? init.body : '';
     f.calls.push({ method: init.method ?? 'GET', path: u.pathname, headers: Object.fromEntries(headers), body: text ? JSON.parse(text) : null });
     if (f.down) throw new TypeError('fetch failed');
-    if (u.pathname === '/api/pay/ping') return reply({ ok: true, service: 'IT Services payments' });
+    if (u.pathname === '/api/pay/ping') return f.ping ? reply(f.ping.body, f.ping.status ?? 200) : reply({ ok: true, service: 'IT Services payments' }); // f.ping: a test can make the ping itself answer badly
     if (init.method !== 'POST') return new Response('Not found', { status: 404 });
     let b = null;
     try { b = JSON.parse(text); } catch { /* bad request below */ }

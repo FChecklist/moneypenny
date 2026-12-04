@@ -16,7 +16,7 @@
 //    hold), the credits stay on the account and the game is flagged for review; a sweep tries again.
 //  - Exactly once: by payment id (payment notice, order, lot) and by game id (one row, one captured hold, one event).
 import { ApiError, HOUR, ref, int, canonEmail, normEmail, sha256Hex } from './util.js';
-import { getSettings } from './settings.js';
+import { getSettings, fmtInr, livePacks } from './settings.js';
 import { findAccount, ensureAccount, emailOrThrow } from './accounts.js';
 import { usableCredits, reserveItem, capture, release, sweepHolds } from './spend.js';
 import { buyCredits, quote, processRail, railConfirm, withTimeout } from './gate.js';
@@ -41,12 +41,12 @@ async function catalogueItem(ctx, product, item) {
 
 /** The smallest listed pack that covers `short`, or null. Pack sizes are data (setting inr_packs). */
 function packFor(s, short) {
-  const sizes = Object.keys(s.inr_packs ?? {}).map(Number).filter((n) => Number.isSafeInteger(n) && n >= short).sort((a, b) => a - b);
+  const sizes = Object.keys(livePacks(s)).map(Number).filter((n) => Number.isSafeInteger(n) && n >= short).sort((a, b) => a - b);
   return sizes[0] ?? null;
 }
 /** What the invoice of a game's credit order says: its product (only when the invoice table knows it) and the game id. Nothing else is invented. */
 const invoiceFacts = (g) => ({ ...(productRow(g.product) ? { product: g.product } : {}), item: { id: g.game_ref } });
-const fmtMoney = (cur, minor) => (cur === 'INR' ? `Rs ${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : `US$${(minor / 100).toFixed(2)}`);
+const fmtMoney = (cur, minor) => (cur === 'INR' ? fmtInr(minor) : `US$${(minor / 100).toFixed(2)}`);
 
 // ---------- the answer shape ----------
 async function latestOrder(ctx, gameRef) {

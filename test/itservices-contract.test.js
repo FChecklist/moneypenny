@@ -296,10 +296,11 @@ test('IC21: scripts/call.js signs a request that the service accepts (admin sett
 });
 
 // ---------- the owner's Rs 1 live test, rehearsed (docs/GO-LIVE-PAID-PATH.md section 7) ----------
-test('IC22: the Rs 1 test recipe works end to end: pack 2 credits = Rs 1 on both sides, game of 2 credits, paid by the IT Services call-back', async () => {
-  const { s, its, keys } = await world({ packs: { 2: 100 }, inrPacks: { 2: 100 } });
-  await s.admin.put('/v1/admin/settings', { buy_min_credits: 2 });
-  await s.admin.put('/v1/admin/catalogue', { product: 'tambola', item: 'rs1_test', credits: 2 });
+test('IC22: the ₹1 test recipe works end to end: the owner-set test pack 100 credits = ₹1 on both sides, a game of 100 credits, paid by the IT Services call-back', async () => {
+  const { s, its, keys } = await world({ packs: { 100: 100 } });
+  // the recipe's step 2, as written in docs/GO-LIVE-PAID-PATH.md section 7 (the real list stays as it is)
+  assert.equal((await s.admin.put('/v1/admin/settings', { inr_test_pack: { 100: 100 } })).status, 200);
+  await s.admin.put('/v1/admin/catalogue', { product: 'tambola', item: 'rs1_test', credits: 100 });
   const r = await start(s, { order_ref: 'TESTRS1', item: 'rs1_test' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.order.amount_minor, 100);
@@ -308,8 +309,34 @@ test('IC22: the Rs 1 test recipe works end to end: pack 2 credits = Rs 1 on both
   assert.equal((await its.push(s.app, keys, paid.razorpay_payment_id, { now: s.clock.t })).status, 200);
   assert.equal((await s.read.get('/v1/game_pay/status?order_ref=TESTRS1')).body.paid, true);
   assert.equal(await invoices(s), 1);
-  // the owner's first idea, 100 credits for Rs 1, is 1 paise a credit: Moneypenny's own sanity limit (40 to 160 paise a credit) refuses to list it
+  // the real list is untouched and still refuses a pack that cheap (100 credits for 100 paise is 1 paise a credit)
   assert.equal((await s.admin.put('/v1/admin/settings', { inr_packs: { 100: 100 } })).status, 400);
+});
+
+test('IC24: the ₹1 test pack is refused by default and only counts when the owner sets it: one pack, exactly 100 paise, a real pack wins, null switches it off', async () => {
+  const { s, its } = await world({ packs: { 100: 100 } });
+  await s.admin.put('/v1/admin/catalogue', { product: 'tambola', item: 'rs1_test', credits: 100 });
+  // by default there is no test pack: a 100-credit game has no ₹1 price
+  const before = await start(s, { order_ref: 'NOPACK', item: 'rs1_test' });
+  assert.notEqual(before.body.order?.amount_minor, 100, JSON.stringify(before.body));
+  // what it accepts
+  for (const bad of [{ 100: 99 }, { 100: 101 }, { 100: 100, 200: 100 }, {}, [], 100, { 0: 100 }, { 10000: 100 }, { '-5': 100 }, { 100: '100' }, { 100: 1.5 }]) {
+    assert.equal((await s.admin.put('/v1/admin/settings', { inr_test_pack: bad })).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await s.admin.put('/v1/admin/settings', { inr_test_pack: { 100: 100 } })).status, 200);
+  const on = await start(s, { order_ref: 'TESTRS1', item: 'rs1_test' });
+  assert.equal(on.body.order.amount_minor, 100, JSON.stringify(on.body));
+  // what a payee reads on the pay link: the rupee sign
+  const lk = await s.api.post('/v1/game_pay/link', { order_ref: 'LK1', email: ORG, product: 'tambola', item: 'rs1_test' });
+  assert.equal((await s.api.get('/v1/game_pay/link?token=' + lk.body.token)).body.amount_text, '₹1', JSON.stringify(lk.body));
+  // a real pack of the same size always wins over the test pack
+  await s.admin.put('/v1/admin/settings', { inr_packs: { 100: 7000, 3400: 239900 } });
+  const real = await start(s, { order_ref: 'REAL1', item: 'rs1_test' });
+  assert.equal(real.body.order.amount_minor, 7000, JSON.stringify(real.body));
+  // off again
+  await s.admin.put('/v1/admin/settings', { inr_packs: { 3400: 239900, 5100: 349900 } });
+  assert.equal((await s.admin.put('/v1/admin/settings', { inr_test_pack: null })).status, 200);
+  assert.notEqual((await start(s, { order_ref: 'OFF1', item: 'rs1_test' })).body.order?.amount_minor, 100);
 });
 
 // ---------- the other callback route: /v1/rail/confirm (purchase key) with paid_at ----------
@@ -333,5 +360,41 @@ test('IC23: /v1/rail/confirm also works for an ordinary order and dates the invo
   const gp = await its.customerPays(g.body.order.payframe.order_id);
   const refused = await s.pay.post('/v1/rail/confirm', { order_id: g.body.order.order_id, payment_ref: gp.razorpay_payment_id, paid_minor: 239900, currency: 'INR' });
   assert.equal(refused.status, 402);
+  assert.equal(await invoices(s), 1);
+});
+
+// ---------- guards that were missing ----------
+test('IC25: /health needs the IT Services ping itself: a ping that answers badly makes rail.ok false even when the key would be accepted', async () => {
+  const mk = async (ping) => {
+    const s = await setup();
+    const its = fakeItServices();
+    await its.ready;
+    its.ping = ping;
+    s.app.rail = itServicesRail({ baseUrl: BASE, site: MNP_HOST, siteKey: its.siteKey, fetchImpl: its.fetch, now: () => s.clock.t });
+    return { h: await health(s), its };
+  };
+  assert.equal((await mk(null)).h.rail.ok, true); // the same world with a good ping is healthy
+  for (const ping of [{ body: { ok: false } }, { body: { ok: true }, status: 503 }, { body: { service: 'x' } }]) {
+    const { h, its } = await mk(ping);
+    assert.equal(h.rail.ok, false, JSON.stringify(ping));
+    assert.equal(h.ok, false);
+    assert.ok(its.calls.some((c) => c.path === '/api/pay/ping'));
+  }
+});
+
+test('IC26: a second confirmation of a paid order hands back the same invoice (id and number), not just "already": the invoice lookup is a guard of its own', async () => {
+  const { s, its } = await world();
+  const plain = await s.api.post('/v1/buy_credits', { email: ORG, credits: 3400, currency: 'INR', order_ref: 'plain26', product: 'tambola' });
+  const paid = await its.customerPays([...its.orders.keys()][0]);
+  const body = { order_id: plain.body.order_id, payment_ref: paid.razorpay_payment_id, paid_minor: 239900, currency: 'INR' };
+  const a = await s.pay.post('/v1/rail/confirm', body);
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  assert.ok(a.body.invoice_id && a.body.invoice_number, JSON.stringify(a.body));
+  const again = await s.pay.post('/v1/rail/confirm', body, { idem: `pay:/v1/rail/confirm:${paid.razorpay_payment_id}` });
+  assert.equal(again.status, 200, JSON.stringify(again.body));
+  assert.equal(again.body.already, true);
+  assert.equal(again.body.invoice_id, a.body.invoice_id);
+  assert.equal(again.body.invoice_number, a.body.invoice_number);
+  assert.equal(await lots(s), 1);
   assert.equal(await invoices(s), 1);
 });

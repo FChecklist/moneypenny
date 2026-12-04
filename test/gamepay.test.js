@@ -455,6 +455,7 @@ test('GL1: the payee sees only an amount; pays into the ORGANIZER account; the g
   assert.equal(info.body.status, 'open');
   assert.equal(info.body.amount_minor, 239900);
   assert.equal(info.body.currency, 'INR');
+  assert.equal(info.body.amount_text, '₹2,399'); // the rupee sign, never Rs
   for (const k of ['balance', 'credits', 'email', 'account_id', 'cost_credits', 'short_by', 'to_buy']) assert.ok(!(k in info.body), `the payee must not see ${k}`);
   assert.ok(!JSON.stringify(info.body).includes(ORG));
   const go = await s.api.post('/v1/game_pay/link/start', { token, payer_email: PAYEE });

@@ -27,14 +27,14 @@ Added 17 Nov (gate and rates), all settings:
 - Not done: chargeback of a payment that paid an order's cash part; money refunds for credits returned to a lot after an order cancel.
 
 Other numbers I had to pick (please confirm or change):
-- INR rate: 7,000 paise per US$1 (Rs 70). The real rate is unknown. (`inr_paise_per_usd`)
+- INR rate: 7,000 paise per US$1 (₹70). The real rate is unknown. (`inr_paise_per_usd`)
 - Bought credit lasts 365 days; bonus 365 days; commission never ends; returned credits last at least 30 days.
 - Hold: 15 minutes, plus 5 minutes of grace for a late payment.
-- Smallest cash left to pay after credits: Rs 1 (100 paise). USD: none.
+- Smallest cash left to pay after credits: ₹1 (100 paise). USD: none.
 - Demo welcome rules: account 100, first game created 200, first game paid 200, first game completed 200 (700 in all, under the 800 cap).
 
 Open risks that need a person, not code: the CA questions in section 7 of the assessment, Razorpay's view on selling credits, the trademark check on the name, tax on bonus credits.
 - Bonus unlocks once a person has real paid value of US$1 (100 credits) on record, net of refunds and chargebacks. (`bonus_unlock_min_credits`)
 - Conversion calculates in INR by default, needs a person's approval, and TDS is rounded up.
 
-- FX: no approval gate on rate jumps (owner ruling holds). Only a technical sanity check: INR must be 10 to 500 per US$ and within 50% of the last good rate, otherwise the feed is treated as bad, the last good rate is kept and an alert is raised. A person can fix a bad day with `node scripts/fx.js override INR 70.5 "reason"` (history is kept).
+- FX: no approval gate on rate jumps (owner ruling holds). Only a technical sanity check: the rupee rate must be ₹10 to ₹500 per US$ and within 50% of the last good rate, otherwise the feed is treated as bad, the last good rate is kept and an alert is raised. A person can fix a bad day with `node scripts/fx.js override <code> <rate> "reason"` (for the rupee: code "INR", rate 70.5) (history is kept).

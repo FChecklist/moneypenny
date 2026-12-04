@@ -232,7 +232,7 @@ test('default currency name and unit', async () => {
   assert.match(d.icon_svg, /^<svg /);
   assert.equal(d.text, '0 Moneypenny = US$0.00');
   const q = (await s.read.get('/v1/quote?credits=150')).body;
-  assert.match(q.display_text, /^150 Moneypenny = US\$1\.50 \(about Rs /);
+  assert.match(q.display_text, /^150 Moneypenny = US\$1\.50 \(about ₹/);
   // never a bare symbol
   assert.ok(!/^[$]/.test(q.display_text));
 });

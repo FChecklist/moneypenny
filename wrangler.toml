@@ -1,4 +1,4 @@
-# Phase 0 deploy: free plan, SQLite Durable Object. No payment side and no rate source are connected.
+# Phase 0 deploy: SQLite Durable Object. No payment side and no rate source are connected.
 name = "moneypenny"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"

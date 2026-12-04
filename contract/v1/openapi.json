@@ -1282,7 +1282,7 @@
     "/v1/credit": {
       "post": {
         "operationId": "giveBonus",
-        "summary": "Give a small free bonus by hand",
+        "summary": "Give a small bonus by hand",
         "description": "Gives a capped bonus to a person. The same limits as the earning rules apply, and it is recorded.",
         "x-rw": "write",
         "x-money": true,

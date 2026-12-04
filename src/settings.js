@@ -11,12 +11,13 @@ export const SCHEMA = {
   unit_symbol: { type: 'str', def: 'coin', doc: "Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign." },
   terms_url: { type: 'url', def: null, doc: 'Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance.' },
   credits_per_usd: { type: 'int', def: 100, min: 1, max: 100000, doc: 'Credits per US$1 (100 = one credit is one cent).' },
-  inr_paise_per_usd: { type: 'int', def: 7000, min: 100, max: 1000000, doc: 'Paise per US$1 (7000 = Rs 70). Used only until the daily rate table has a rate; after that the table (plus fx_margin_bps) is used.' },
+  inr_paise_per_usd: { type: 'int', def: 7000, min: 100, max: 1000000, doc: 'Paise per US$1 (7000 = ₹70). Used only until the daily rate table has a rate; after that the table (plus fx_margin_bps) is used.' },
   base_currency: { type: 'cur', def: 'INR', doc: 'Currency a person pays in by default (INR or USD; nothing else can be paid in).' },
   display_currency: { type: 'curnull', def: null, doc: 'Optional third currency shown next to prices for information only (for example EUR). Never charged.' },
   fx_margin_bps: { type: 'int', def: 500, min: 0, max: 2000, doc: 'Margin added to the daily INR rate for this tenant, in basis points (500 = 5%).' },
   fx_max_age_hours: { type: 'int', def: 24, min: 1, max: 720, doc: 'How old the last good exchange rate may be before new INR orders are paused.' },
   inr_packs: { type: 'packs', def: {}, doc: 'Fixed INR list price per credit pack, as {"credits": paise}, for example {"3400": 239900}. A pack is charged exactly this: no margin and no daily-rate change. Other sizes still use the daily rate.' },
+  inr_test_pack: { type: 'testpack', def: null, doc: 'The owner\'s ₹1 live test only: null (the default, no test pack) or one pack {"credits": 100}, for example {"100": 100}, priced exactly ₹1 (100 paise). It sits next to inr_packs while it is set, a real pack of the same size wins, and inr_packs itself still refuses a price this low. Set it back to null when the test is done.' },
   inr_round_to_rupee: { type: 'bool', def: 1, doc: 'Round INR prices for credit orders up to a whole rupee.' },
   buy_min_credits: { type: 'int', def: 100, min: 1, max: 100000000, doc: 'Smallest credit order (100 = US$1).' },
   buy_max_credits: { type: 'int', def: 500000, min: 1, max: 1000000000, doc: 'Largest single credit order (500000 = US$5,000).' },
@@ -149,8 +150,16 @@ export function validate(key, value) {
       if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('an object like {"3400": 239900}');
       const ks = Object.keys(value);
       if (ks.length > 50 || !ks.every((k) => /^[1-9][0-9]{0,9}$/.test(k) && Number.isSafeInteger(value[k]) && value[k] >= 100 && value[k] <= 100000000000)) throw bad('up to 50 packs: whole credits and a price in paise (at least 100)');
-      // a typing slip cannot make credits nearly free: each credit must cost between 40 and 160 paise (Rs 0.40 to Rs 1.60; 100 credits = US$1)
+      // a typing slip cannot make credits almost worthless: each credit must cost between 40 and 160 paise (₹0.40 to ₹1.60; 100 credits = US$1)
       if (!ks.every((k) => value[k] >= Number(k) * 40 && value[k] <= Number(k) * 160)) throw bad('each credit must cost between 40 and 160 paise');
+      return value;
+    }
+    case 'testpack': {
+      if (value === null) return null;
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('null, or one pack like {"100": 100} (credits: 100 paise)');
+      const ks = Object.keys(value);
+      if (ks.length !== 1 || !/^[1-9][0-9]{0,3}$/.test(ks[0])) throw bad('exactly one pack of 1 to 9999 credits');
+      if (value[ks[0]] !== 100) throw bad('the test pack costs exactly 100 paise (₹1)');
       return value;
     }
     case 'domains':
@@ -203,15 +212,26 @@ export function creditsFromMinor(s, cur, minor) {
 export function minorFromCredits(s, cur, credits) {
   return Math.ceil((credits * minorPerUsd(s, cur)) / s.credits_per_usd);
 }
+/** The packs in force: the owner's one-off ₹1 test pack (setting inr_test_pack, null by default) under the real list; a real pack of the same size wins. */
+export const livePacks = (s) => ({ ...(s.inr_test_pack ?? {}), ...(s.inr_packs ?? {}) });
 /** Fixed INR list price (paise) of a listed pack, or null when the size is not a pack. */
 export function packPrice(s, credits) {
-  const p = s.inr_packs && Object.hasOwn(s.inr_packs, String(credits)) ? s.inr_packs[String(credits)] : null;
+  const packs = livePacks(s);
+  const p = Object.hasOwn(packs, String(credits)) ? packs[String(credits)] : null;
   return Number.isSafeInteger(p) && p > 0 ? p : null;
 }
 export function fmtUsd(s, credits) {
   return (credits / s.credits_per_usd).toFixed(2);
 }
 export const fmtCredits = (n) => Number(n).toLocaleString('en-US');
+/** Rupees for a person to read: the rupee sign and Indian grouping (2,39,900), paise only when there are some. Own grouping, no locale data needed. */
+export function fmtInr(minor) {
+  const n = Math.abs(Math.round(minor));
+  const rupees = String(Math.trunc(n / 100));
+  const grouped = rupees.length <= 3 ? rupees : rupees.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + rupees.slice(-3);
+  const paise = n % 100;
+  return `${minor < 0 ? '-' : ''}₹${grouped}${paise ? `.${String(paise).padStart(2, '0')}` : ''}`;
+}
 /** "2,000 credits (US$20.00)" - credits first, US$ second. */
 export const creditsText = (s, n) => `${fmtCredits(n)} ${s.currency_name} = US$${fmtUsd(s, n)}`;
 /** Never a bare symbol: the name and the real-money companion always go together. */

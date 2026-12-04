@@ -3,7 +3,7 @@
 // rail (IT Services) through a pluggable adapter. Rail calls wait in an outbox, are retried, and end
 // up as dead letters a person can requeue. Phase 0 ships only the stub rail.
 import { ApiError, MIN, newId, int, ref, isUniqueError, canonEmail } from './util.js';
-import { getSettings, minorFromCredits, creditsFromMinor, fmtUsd, fmtCredits, displayText, packPrice } from './settings.js';
+import { getSettings, minorFromCredits, creditsFromMinor, fmtUsd, fmtCredits, displayText, packPrice, fmtInr } from './settings.js';
 import { findAccount, ensureAccount } from './accounts.js';
 import { creditPurchase, payId, findPayment } from './wallet.js';
 import { settleForOrder } from './gamepay.js';
@@ -95,7 +95,9 @@ export async function quote(ctx, credits, currency = null) {
     const r = await displayRate(ctx, s.display_currency);
     out.local = r ? { currency: s.display_currency, amount: ((credits / s.credits_per_usd) * r.units_per_usd).toFixed(2), display_only: true, rate_as_of: new Date(r.as_of).toISOString() } : null;
   }
-  const localText = out.local ? `about ${out.local.amount} ${out.local.currency}` : out.inr_minor == null ? null : `about Rs ${(out.inr_minor / 100).toFixed(2)}`;
+  const localText = out.local
+    ? `about ${out.local.currency === 'INR' ? fmtInr(Math.round(Number(out.local.amount) * 100)) : `${out.local.amount} ${out.local.currency}`}`
+    : out.inr_minor == null ? null : `about ${fmtInr(out.inr_minor)}`;
   out.display_text = displayText(s, credits, localText);
   return out;
 }

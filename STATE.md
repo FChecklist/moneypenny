@@ -64,7 +64,7 @@ Owner order: console -> Moneypenny -> IT Services -> Razorpay. Organizer/host/pa
 **Audit request: two independent PASS audits are required (none yet). No self-certification.**
 
 Routes (all in contract/v1/openapi.json): GET /v1/game_pay/quote, POST /start, POST /confirm, POST /payment_confirmed (purchase key, IT Services only), GET /status, POST+GET /link, POST /link/start.
-- quote: cost in credits (from the catalogue, never hard-coded) + US$/Rs display, balance, credits still to buy.
+- quote: cost in credits (from the catalogue, never hard-coded) + US$/₹ display, balance, credits still to buy.
 - start: if short, buys the smallest listed pack that covers the gap (same game ref) and returns `order.payframe` {key, order_id, amount, currency} for the console overlay.
 - confirm / payment_confirmed: credits the lot, then reserve+capture the game in ONE transaction (no stuck hold), emits signed idempotent `game.paid`. Status endpoint by game ref for a closed tab.
 - Payer is fixed at order time; anyone else's payment is refused (`payer_mismatch`). Price change leaves the game open (`price_changed`). Credits arrive but game cannot be paid -> credits stay, game goes to `review`, sweep retries.
@@ -77,7 +77,7 @@ Routes (all in contract/v1/openapi.json): GET /v1/game_pay/quote, POST /start, P
 2. Issue Moneypenny's IT Services site key and set that site row active=1. Issue a Moneypenny purchase key; set MNP_BASE_URL / MNP_KEY_ID / MNP_KEY_SECRET on IT Services; ITS_BASE_URL / ITS_SITE / ITS_SITE_KEY on the Moneypenny Worker.
 3. Confirm the DEPLOYED payframe allow-list and CSP include console.corporatetambola.com (the source does; deployed copy unchecked).
 4. Hook the scheduler to POST /api/pay/credit-outbox-run (every 30 min, with reconcile).
-5. Rs 1 live test payment; confirm rate and pack list; Razorpay written confirmation.
+5. ₹1 live test payment; confirm rate and pack list; Razorpay written confirmation.
 6. Register the game server's webhook endpoint for `game.paid`.
 ### Known gaps
 - Spend keys are tenant-wide, not product-bound (design 13/14; hard gate before console phase).
@@ -100,7 +100,7 @@ suiteRulesVersion: 1.1 (docs/SUITE_RULES.md)
 2. Read current Cloudflare deployment ids RIGHT BEFORE deploy and write them here as rollback ids: IT Services Pages project `itservices-rajat-agarwal` (previous deployment id), Moneypenny Worker `moneypenny` (previous version id): ______ / ______.
 3. IT Services: `python build.py`; apply D1 migration 0015 to `itservices-payments`; `wrangler pages deploy dist --project-name itservices-rajat-agarwal --branch main`.
 4. Moneypenny: `wrangler deploy` (migration 0005 applies on first request). No Vercel.
-5. Owner: issue the Moneypenny site key on IT Services and set the site row active=1; issue Moneypenny's purchase key; set `MNP_BASE_URL/MNP_KEY_ID/MNP_KEY_SECRET` on IT Services and `ITS_BASE_URL/ITS_SITE/ITS_SITE_KEY` on Moneypenny; confirm the deployed payframe lists console.corporatetambola.com; hook the scheduler to `/api/pay/credit-outbox-run` (watch for 503); Rs 1 test evidence (owner says done earlier: cite it); register the game `game.paid` webhook.
+5. Owner: issue the Moneypenny site key on IT Services and set the site row active=1; issue Moneypenny's purchase key; set `MNP_BASE_URL/MNP_KEY_ID/MNP_KEY_SECRET` on IT Services and `ITS_BASE_URL/ITS_SITE/ITS_SITE_KEY` on Moneypenny; confirm the deployed payframe lists console.corporatetambola.com; hook the scheduler to `/api/pay/credit-outbox-run` (watch for 503); ₹1 test evidence (owner says done earlier: cite it); register the game `game.paid` webhook.
 6. Rollback: IT Services: redeploy the previous Pages deployment id; Moneypenny: `wrangler rollback` to the previous version id. Migrations only add tables/columns, so rolling code back is safe; leave the site row inactive to stop the chain.
 
 ### DEPLOYED DARK (20 Nov 2026, owner go typed in this session) — result
@@ -123,9 +123,10 @@ Not tested live (needs keys, owner): authenticated routes, migration 0005 first 
 3. Set the rate (and confirm the pack list `inr_packs`) in Moneypenny settings.
 4. Hook the scheduler to `POST /api/pay/credit-outbox-run` (watch for 503).
 5. Register the game server's `game.paid` webhook endpoint.
-6. Rs 1 live test payment (owner says done earlier; cite the record).
+6. ₹1 live test payment (owner says done earlier; cite the record).
 7. Console flag `PAY_VIA_MONEYPENNY` to 1.
 
-## Paid path (4 Dec 2026, v0.4.0, NOT deployed, branch mnp-paid-path)
-Branch `game-pay-chain` (IT Services rail, per-game pay chain, migration `0005_game_pay.sql`) merged into the invoice-engine line (0.3.1). Contract made to match the live IT Services 0.2.2; `/health` `rail.ok` is true only when the rail is configured, IT Services answers and the site key is accepted. Go-live steps, secret names, deploy order, rollback and the Rs 1 test: `docs/GO-LIVE-PAID-PATH.md`. Conflict choices and the break-and-restore evidence: `../REPORT.md`.
-Needs two independent PASS audits on the exact code before any deploy (this work goes to audit together with 0.3.1). Owner-only steps remain as listed in the go-live document (site key, purchase key, secrets, `inr_packs`, scheduler, Rs 1 test).
+## Paid path (4 Dec 2026, v0.4.1, NOT deployed, branch mnp-paid-path)
+Branch `game-pay-chain` (IT Services rail, per-game pay chain, migration `0005_game_pay.sql`) merged into the invoice-engine line (0.3.1). Contract made to match the live IT Services 0.2.2; `/health` `rail.ok` is true only when the rail is configured, IT Services answers and the site key is accepted. Go-live steps, secret names, deploy order, rollback and the ₹1 test: `docs/GO-LIVE-PAID-PATH.md`. Conflict choices and the break-and-restore evidence: `../REPORT.md`.
+Needs two independent PASS audits on the exact code before any deploy (this work goes to audit together with 0.3.1). Owner-only steps remain as listed in the go-live document (site key, purchase key, secrets, `inr_packs`, scheduler, ₹1 test).
+Fix round 2 (0.4.1): rupee sign with Indian grouping on every amount text (test `test/rupee.test.js` fails if the old text returns); the ₹1 test uses the owner-set `inr_test_pack` (`{"100":100}`, null by default, real list untouched); guards added for the health ping and the invoice lookup on a second confirmation. Still not deployed; needs two fresh PASS audits.

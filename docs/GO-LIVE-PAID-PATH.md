@@ -1,9 +1,9 @@
-# Go live: the paid path (Moneypenny 0.4.0 and IT Services 0.2.2)
+# Go live: the paid path (Moneypenny 0.4.1 and IT Services 0.2.2)
 
 Chain: console -> Moneypenny -> IT Services by Rajat Agarwal -> Razorpay (Razorpay only).
 This document lists NAMES only. No value of any secret is written here or in the code. Do not paste values into chat, tickets or commits.
 
-Nothing here has been run. Moneypenny 0.4.0 is not deployed until the audit passes and the owner says go.
+Nothing here has been run. Moneypenny 0.4.1 is not deployed until the audit passes and the owner says go.
 
 ## 1. What each side calls
 
@@ -75,7 +75,7 @@ Rotate: issue a new purchase key, set the two Pages secrets, deploy IT Services 
 ## 4. What must be true before the first real payment
 
 1. IT Services 0.2.2 is live (it is: Pages `itservices-rajat-agarwal`). Its Razorpay secrets are set.
-2. Moneypenny 0.4.0 passed audit (two independent PASS on the exact code) and the owner said go.
+2. Moneypenny 0.4.1 passed audit (two independent PASS on the exact code) and the owner said go.
 3. Moneypenny settings (tenant admin key, `node scripts/call.js ... PUT /v1/admin/settings`):
    - `inr_packs` = the same list as IT Services (default there: `3400:239900, 5100:349900, 6700:469900, 8400:589900, 10100:709900, 16900:1179900, 25300:1769900, 42100:2949900`).
    - the price list entry for each game (`PUT /v1/admin/catalogue`), in credits.
@@ -89,14 +89,14 @@ IT Services 0.2.2 is already live. The Moneypenny Worker that is live today has 
 
 1. Read the current ids right before you start and write them in `STATE.md`: Moneypenny `wrangler versions list --name moneypenny` (current version id) and IT Services Pages (current deployment id). These are the rollback ids.
 2. Check IT Services is healthy and still dark: `GET {IT Services}/api/pay/ping` answers `ok:true`; the Moneypenny site row is `active=0` with no key; `credit-order` without a key answers 401.
-3. Deploy Moneypenny 0.4.0: `node scripts/gen-migrations.js` (already in the commit), then `wrangler deploy` (if the routes step fails with a token error, promote with `wrangler versions deploy <new>@100% --name moneypenny`). No Vercel. Migrations apply on the first request: `0005_game_pay.sql` and `0006_invoices.sql` add tables and columns only. Nothing is paid yet: `GET /health` answers `rail.ok:false` (no `ITS_*`), which is correct at this point.
+3. Deploy Moneypenny 0.4.1: `node scripts/gen-migrations.js` (already in the commit), then `wrangler deploy` (if the routes step fails with a token error, promote with `wrangler versions deploy <new>@100% --name moneypenny`). No Vercel. Migrations apply on the first request: `0005_game_pay.sql` and `0006_invoices.sql` add tables and columns only. Nothing is paid yet: `GET /health` answers `rail.ok:false` (no `ITS_*`), which is correct at this point.
 4. Check Moneypenny is healthy and still dark: `/health` has `db:true`, `rail.ok:false`.
 5. Before connecting the rail: set `MNP_STATUS_URL` (the Hub status file) as a Worker variable and delete the `MNP_STATUS_OPTIONAL = "1"` line from `wrangler.toml` (its own comment says to do this before a rail is connected), then deploy again. Without a switch configured, changes stay shut (fail closed), so do not skip this.
 6. Issue the Moneypenny purchase key and set `MNP_BASE_URL`, `MNP_KEY_ID`, `MNP_KEY_SECRET` on IT Services (section 3), then redeploy IT Services so the Pages secrets apply. Check: `credit-outbox-run` with the reconcile key answers 200, not 503.
 7. Set `inr_packs`, the price list and the rate on Moneypenny (section 4).
 8. Issue the site key and set `ITS_BASE_URL`, `ITS_SITE`, `ITS_SITE_KEY` on the Worker (section 3, step 2), then `wrangler deploy` again (secrets and variables apply on the next version). Check `/health`: `rail.ok:true` only if IT Services answered its ping AND accepted the key.
 9. Hook the scheduler to `POST {IT Services}/api/pay/credit-outbox-run` every 30 minutes with `x-reconcile-key`, and to `POST /v1/admin/sweep` on Moneypenny (admin key) every few minutes (retries orders IT Services could not take yet and pays games whose credits arrived). Watch for the 503 `credit_push_dead` alert.
-10. The Rs 1 test (section 7). Only then the console flag `PAY_VIA_MONEYPENNY` goes to 1.
+10. The ₹1 test (section 7). Only then the console flag `PAY_VIA_MONEYPENNY` goes to 1.
 
 Stop at the first check that fails. The chain stays dark until step 8, because the Worker uses the refusing rail until all three `ITS_*` are set and IT Services refuses every order until the site row is active with a key.
 
@@ -109,27 +109,27 @@ Stop at the first check that fails. The chain stays dark until step 8, because t
 - A customer who already paid is never lost by a rollback: the payment stays in `credit_outbox` on IT Services and is pushed when the chain is back (or a person looks at the dead rows; `?requeue=1` restarts them).
 - A payment that was refunded or disputed is never pushed (IT Services marks it dead). See IT Services `docs/REFUNDS.md`.
 
-## 7. The owner's Rs 1 test
+## 7. The owner's ₹1 test
 
-Use a pack of 2 credits for Rs 1 (100 paise), not 100 credits for Rs 1. Reason: Moneypenny refuses an `inr_packs` entry that costs less than 40 paise or more than 160 paise per credit (a typing-mistake guard), and 100 credits for 100 paise is 1 paise per credit, so Moneypenny cannot price it. 2 credits for 100 paise is 50 paise per credit, which passes. Both sides must carry the same pack. (Rehearsed against the stand-in in `test/itservices-contract.test.js`, test IC22.)
+The test is 100 credits for ₹1 (100 paise). Moneypenny's real price list, `inr_packs`, refuses a pack that cheap on purpose (each credit must cost 40 to 160 paise, a typing-mistake guard), so the test has its own setting: `inr_test_pack`. It is empty (null) by default, it accepts exactly one pack priced exactly 100 paise, it only exists while you have set it, and a real pack of the same size always wins. `inr_packs` stays as it is. (Rehearsed against the stand-in in `test/itservices-contract.test.js`, tests IC22 and IC24.)
 
 Steps. Keep the test short; restore every temporary setting at the end.
 
-1. IT Services: set the variable `CREDIT_PACKS` to `{"2":100}` on the Pages project and redeploy. (`{"100":100}` would be refused on the Moneypenny side, as above.) Razorpay's smallest charge is Rs 1, which this is.
+1. IT Services: set the variable `CREDIT_PACKS` to `{"100":100}` on the Pages project and redeploy. Razorpay's smallest charge is ₹1, which this is.
 2. Moneypenny (tenant admin key, with `scripts/call.js`; the key comes from your environment as `MNP_API_KEY_ID` and `MNP_API_KEY_SECRET`):
-   - `PUT /v1/admin/settings` `{"inr_packs":{"2":100},"buy_min_credits":2}`
-   - `PUT /v1/admin/catalogue` `{"product":"tambola","item":"rs1_test","credits":2}`
+   - `PUT /v1/admin/settings` `{"inr_test_pack":{"100":100}}`
+   - `PUT /v1/admin/catalogue` `{"product":"tambola","item":"rs1_test","credits":100}`
 3. Check `GET /health` on Moneypenny: `rail.ok:true`.
-4. Start the test game from the console (once its flag `PAY_VIA_MONEYPENNY` is on), or with the spend key: `POST /v1/game_pay/start` `{"order_ref":"TESTRS1","email":"<your e-mail>","product":"tambola","item":"rs1_test"}`. The answer has `order.payframe` with `amount: 100`, `currency: "INR"`.
-5. Pay Rs 1 in the payment window (it opens over the console). Use your own e-mail as the payer: the order is fixed to the e-mail it was made for and a payment by anyone else is refused.
+4. Start the test game from the console (once its flag `PAY_VIA_MONEYPENNY` is on), or with the spend key: `POST /v1/game_pay/start` `{"order_ref":"TESTRS1","email":"<your e-mail>","product":"tambola","item":"rs1_test"}`. The answer has `order.payframe` with `amount: 100`, `currency: "INR"`, and `amount_text` ₹1.
+5. Pay ₹1 in the payment window (it opens over the console). Use your own e-mail as the payer: the order is fixed to the e-mail it was made for and a payment by anyone else is refused.
 6. Check, in this order:
    - `GET /v1/game_pay/status?order_ref=TESTRS1` answers `paid:true` (the console confirm or IT Services' call-back did it, whichever came first).
-   - Moneypenny: one credit lot of 2 credits, then spent on the game; `/v1/invoices` for the product shows exactly ONE invoice for this payment.
+   - Moneypenny: one credit lot of 100 credits, then spent on the game; `/v1/invoices` for the product shows exactly ONE invoice for this payment.
    - IT Services: `credit_outbox` row for the payment is `sent` (or no row if the console confirm came first; the call-back after it adds nothing).
-   - Razorpay dashboard: one payment of Rs 1, captured.
+   - Razorpay dashboard: one payment of ₹1, captured.
    - The `game.paid` event reached the game server once.
 7. Press the call-back a second time on purpose (`?requeue=1` on `credit-outbox-run`): still one credit, one invoice.
-8. Restore: remove `CREDIT_PACKS` (or set it back to the eight live packs) and redeploy IT Services; `PUT /v1/admin/settings` with the real `inr_packs` and `buy_min_credits` 100; delete the `rs1_test` catalogue item (`active` off). Refund the Rs 1 from the Razorpay dashboard only if you want it back (see IT Services `docs/REFUNDS.md`; do not refund before the test is checked).
+8. Restore: `PUT /v1/admin/settings` `{"inr_test_pack":null}`; remove `CREDIT_PACKS` (or set it back to the eight live packs) and redeploy IT Services; make the `rs1_test` catalogue item inactive. Refund the ₹1 from the Razorpay dashboard only if you want it back (see IT Services `docs/REFUNDS.md`; do not refund before the test is checked).
 
 ## 8. What is checked automatically, and what is not
 

@@ -1,6 +1,6 @@
 // Owner tool: one signed call to a deployed Moneypenny, with a key the owner holds (admin key for settings and catalogue, spend key for a game start).
 // The key id and secret are read from the environment (MNP_API_KEY_ID, MNP_API_KEY_SECRET) and are never printed or written anywhere.
-// Usage:  MNP_API_KEY_ID=... MNP_API_KEY_SECRET=... node scripts/call.js https://moneypenny.corporatetambola.com PUT /v1/admin/settings '{"inr_packs":{"100":100}}'
+// Usage:  MNP_API_KEY_ID=... MNP_API_KEY_SECRET=... node scripts/call.js https://moneypenny.corporatetambola.com PUT /v1/admin/settings '{"inr_test_pack":{"100":100}}'
 //         node scripts/call.js <base> GET /v1/game_pay/status?order_ref=TEST1
 import { hmacHex, sha256Hex } from '../src/util.js';
 import { signString } from '../src/auth.js';

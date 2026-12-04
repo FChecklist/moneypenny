@@ -57,7 +57,7 @@ function cleanRule(b, existing = null) {
   if (r.mode === 'capped') int(r.max_count, 'max_count', { min: 1, max: 1000 });
   if (r.lifetime_cap != null) int(r.lifetime_cap, 'lifetime_cap', { min: 1, max: 100000000 });
   if (r.expiry_days != null) int(r.expiry_days, 'expiry_days', { min: 0, max: 3650 });
-  // A free bonus that can repeat for ever is a hidden discount: a lifetime cap is compulsory.
+  // A bonus given at no charge that can repeat for ever is a hidden discount: a lifetime cap is compulsory.
   if (r.bucket === 'bonus' && r.mode === 'every' && r.lifetime_cap == null) throw new ApiError(422, 'cap_required', 'Unlimited-repeat bonus rules need a lifetime cap.');
   r.enabled = r.enabled === 0 || r.enabled === false ? 0 : 1;
   return r;

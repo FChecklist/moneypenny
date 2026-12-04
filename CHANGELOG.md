@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 - 2026-12-04 (paid path fix round 2, not deployed)
+- Every amount a payer or the owner can read now uses the rupee sign with Indian grouping (`₹2,39,900`), never a letter abbreviation before a number: the game pay quote and pay link (`amount_text`), the quote's `display_text`, the settings table, the docs, STATE, README and the contract. One formatter, `fmtInr` in `src/settings.js`, needs no locale data. A test (`test/rupee.test.js`) reads every shipped file and fails if the old text comes back.
+- The owner's ₹1 test now works as documented: a new setting `inr_test_pack` (null by default) takes exactly one pack priced exactly 100 paise, for example `{"100":100}`. It sits next to the real list only while set, a real pack of the same size wins, and `inr_packs` still refuses a price below 40 paise a credit. The real price table is not changed. `scripts/call.js` and `docs/GO-LIVE-PAID-PATH.md` section 7 use it, with the matching `CREDIT_PACKS` `{"100":100}` on IT Services.
+- `wrangler.toml` comment no longer names a plan; the README line, the API summary and the code comment about the hand-given bonus no longer use that word either.
+- Guards for what the audits found unguarded: the IT Services ping in `/health` (a ping that answers badly now fails a test even if the key would be accepted, IC25), and the invoice lookup on a second confirmation (the same invoice id and number come back, IC26).
+- RULES.md: `fx_max_age_hours` shows 24, as the code has it; the new setting is listed.
+- Tests: 8 new (RS1-RS4, IC24-IC26, and the rewritten IC22); whole suite 398.
+
 ## 0.4.0 - 2026-12-04 (the paid path: game pay chain merged with the invoice engine, not deployed)
 - Merged branch `game-pay-chain` (IT Services rail adapter, per-game pay chain: quote, start, confirm, signed `payment_confirmed`, status, pay link, migration `0005_game_pay.sql`, signed `game.paid` event) into the invoice-engine line (payee fixes, price-block FX, invoice engine). Both kept; conflicts explained in ../REPORT.md. The migration keeps its audited file name, so a database that already ran it (or that ran `0005_fx_max_age_24h.sql` without it) applies only what is missing.
 - The Worker now picks the real IT Services rail when `ITS_BASE_URL`, `ITS_SITE` and `ITS_SITE_KEY` are all set (`railFromEnv`); with any of them missing it keeps the rail that refuses.
@@ -8,8 +16,8 @@
 - An order made for a game now carries the game's product and game id, so its invoice is issued at confirm instead of waiting for a person (`invoice_pending`).
 - `GET /health`: `rail.ok` is true only when the rail is configured AND IT Services answers its ping AND accepts the site key (an order for 0 credits that is refused after the key check; nothing is created). The answer is remembered 30 seconds. A deployed service never reports the stub or the refusing rail as working.
 - `scripts/call.js`: one signed call to a deployed Moneypenny with a key the owner holds (settings, catalogue, game start). Key read from the environment, never printed.
-- `docs/GO-LIVE-PAID-PATH.md`: secret names on both sides and which must match, site registration, deploy order, rollback, the Rs 1 test.
-- Tests: 22 new (`test/itservices-contract.test.js`) against a stand-in built from the live IT Services rules (`test/fake-itservices.js`); whole suite 390 on node and on the Durable Object adapter.
+- `docs/GO-LIVE-PAID-PATH.md`: secret names on both sides and which must match, site registration, deploy order, rollback, the ₹1 test.
+- Tests: 23 new (`test/itservices-contract.test.js`) against a stand-in built from the live IT Services rules (`test/fake-itservices.js`); whole suite 391 on node and on the Durable Object adapter.
 
 ## 0.3.1 - 2026-12-04 (invoice engine fix round 2, not deployed)
 - Signed invoice view link now expires: the expiry (default 30 days) is inside the signed data and in the URL (`/inv/<id>?e=<seconds>&s=<sig>`). An expired link, a changed or missing expiry and an old-style link all get the same 404 as a bad signature. Every pull answer, webhook and e-mail carries a fresh link.

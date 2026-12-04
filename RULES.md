@@ -13,12 +13,13 @@ Change them with `PUT /v1/admin/settings` or the local admin page. Every change 
 | `unit_symbol` | `"coin"` | Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign. |
 | `terms_url` | `null` | Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance. |
 | `credits_per_usd` | `100` | Credits per US$1 (100 = one credit is one cent). |
-| `inr_paise_per_usd` | `7000` | Paise per US$1 (7000 = Rs 70). Used only until the daily rate table has a rate; after that the table (plus fx_margin_bps) is used. |
+| `inr_paise_per_usd` | `7000` | Paise per US$1 (7000 = ₹70). Used only until the daily rate table has a rate; after that the table (plus fx_margin_bps) is used. |
 | `base_currency` | `"INR"` | Currency a person pays in by default (INR or USD; nothing else can be paid in). |
 | `display_currency` | `null` | Optional third currency shown next to prices for information only (for example EUR). Never charged. |
 | `fx_margin_bps` | `500` | Margin added to the daily INR rate for this tenant, in basis points (500 = 5%). |
-| `fx_max_age_hours` | `72` | How old the last good exchange rate may be before new INR orders are paused. |
+| `fx_max_age_hours` | `24` | How old the last good exchange rate may be before new INR orders are paused. |
 | `inr_packs` | `{}` | Fixed INR list price per credit pack, as {"credits": paise}, for example {"3400": 239900}. A pack is charged exactly this: no margin and no daily-rate change. Other sizes still use the daily rate. |
+| `inr_test_pack` | `null` | The owner's ₹1 live test only: null (the default, no test pack) or one pack {"credits": 100}, for example {"100": 100}, priced exactly ₹1 (100 paise). It sits next to inr_packs while it is set, a real pack of the same size wins, and inr_packs itself still refuses a price this low. Set it back to null when the test is done. |
 | `inr_round_to_rupee` | `1` | Round INR prices for credit orders up to a whole rupee. |
 | `buy_min_credits` | `100` | Smallest credit order (100 = US$1). |
 | `buy_max_credits` | `500000` | Largest single credit order (500000 = US$5,000). |
