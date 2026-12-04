@@ -311,3 +311,27 @@ test('IC22: the Rs 1 test recipe works end to end: pack 2 credits = Rs 1 on both
   // the owner's first idea, 100 credits for Rs 1, is 1 paise a credit: Moneypenny's own sanity limit (40 to 160 paise a credit) refuses to list it
   assert.equal((await s.admin.put('/v1/admin/settings', { inr_packs: { 100: 100 } })).status, 400);
 });
+
+// ---------- the other callback route: /v1/rail/confirm (purchase key) with paid_at ----------
+test('IC23: /v1/rail/confirm also works for an ordinary order and dates the invoice by paid_at; for a game order it needs the payment noted first (the live IT Services uses payment_confirmed, which notes it itself)', async () => {
+  const { s, its } = await world();
+  const plain = await s.api.post('/v1/buy_credits', { email: ORG, credits: 3400, currency: 'INR', order_ref: 'plain2', product: 'tambola' });
+  const railId = [...its.orders.keys()][0];
+  const paid = await its.customerPays(railId);
+  const at = s.clock.t - 60_000;
+  const body = { order_id: plain.body.order_id, payment_ref: paid.razorpay_payment_id, paid_minor: 239900, currency: 'INR', paid_at: at };
+  const a = await s.pay.post('/v1/rail/confirm', body);
+  assert.equal(a.status, 200, JSON.stringify(a.body));
+  const again = await s.pay.post('/v1/rail/confirm', body, { idem: `pay:/v1/rail/confirm:${paid.razorpay_payment_id}` });
+  assert.equal(again.status, 200);
+  assert.equal(await lots(s), 1);
+  assert.equal(await invoices(s), 1);
+  assert.equal(JSON.parse((await s.db.first("SELECT snapshot FROM invoice WHERE kind = 'invoice'")).snapshot).payment.paid_at, at);
+  // a game order: refused until the payment side has noted the payment
+  const g = await start(s, { order_ref: 'G7', email: 'second@example.com' });
+  assert.ok(g.body.order, JSON.stringify(g.body));
+  const gp = await its.customerPays(g.body.order.payframe.order_id);
+  const refused = await s.pay.post('/v1/rail/confirm', { order_id: g.body.order.order_id, payment_ref: gp.razorpay_payment_id, paid_minor: 239900, currency: 'INR' });
+  assert.equal(refused.status, 402);
+  assert.equal(await invoices(s), 1);
+});

@@ -125,3 +125,7 @@ Not tested live (needs keys, owner): authenticated routes, migration 0005 first 
 5. Register the game server's `game.paid` webhook endpoint.
 6. Rs 1 live test payment (owner says done earlier; cite the record).
 7. Console flag `PAY_VIA_MONEYPENNY` to 1.
+
+## Paid path (4 Dec 2026, v0.4.0, NOT deployed, branch mnp-paid-path)
+Branch `game-pay-chain` (IT Services rail, per-game pay chain, migration `0005_game_pay.sql`) merged into the invoice-engine line (0.3.1). Contract made to match the live IT Services 0.2.2; `/health` `rail.ok` is true only when the rail is configured, IT Services answers and the site key is accepted. Go-live steps, secret names, deploy order, rollback and the Rs 1 test: `docs/GO-LIVE-PAID-PATH.md`. Conflict choices and the break-and-restore evidence: `../REPORT.md`.
+Needs two independent PASS audits on the exact code before any deploy (this work goes to audit together with 0.3.1). Owner-only steps remain as listed in the go-live document (site key, purchase key, secrets, `inr_packs`, scheduler, Rs 1 test).
