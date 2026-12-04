@@ -57,3 +57,71 @@ Real FX sources (er-api, fawaz fallback) in src/fx-sources.js, fx_max_age_hours 
 
 ## Invoice engine (4 Dec 2026, v0.3.1, NOT deployed, branch mnp-invoice-engine)
 One invoice engine for all 7 products (src/invoice/). Open items for the owner are listed in ../REPORT.md: Rajat Sir logo and registry code, Veridian mailbox, taglines, mailbox set-up, cron trigger, RESEND_API_KEY, PDF.
+
+## Game pay chain (20 Nov 2026, NOT deployed, branch claude/game-pay-chain-085185)
+Owner order: console -> Moneypenny -> IT Services -> Razorpay. Organizer/host/payee never leave console.corporatetambola.com; Moneypenny, IT Services and Razorpay are API only.
+**Commit to audit (Moneypenny): see `git log -1` of the branch tip; code commit 55c17ed + this STATE note. IT Services branch `feat/credit-order-moneypenny`, commit ba539e9.**
+**Audit request: two independent PASS audits are required (none yet). No self-certification.**
+
+Routes (all in contract/v1/openapi.json): GET /v1/game_pay/quote, POST /start, POST /confirm, POST /payment_confirmed (purchase key, IT Services only), GET /status, POST+GET /link, POST /link/start.
+- quote: cost in credits (from the catalogue, never hard-coded) + US$/Rs display, balance, credits still to buy.
+- start: if short, buys the smallest listed pack that covers the gap (same game ref) and returns `order.payframe` {key, order_id, amount, currency} for the console overlay.
+- confirm / payment_confirmed: credits the lot, then reserve+capture the game in ONE transaction (no stuck hold), emits signed idempotent `game.paid`. Status endpoint by game ref for a closed tab.
+- Payer is fixed at order time; anyone else's payment is refused (`payer_mismatch`). Price change leaves the game open (`price_changed`). Credits arrive but game cannot be paid -> credits stay, game goes to `review`, sweep retries.
+- Pay link: token shown once, only its hash stored; page shows only the amount; payee pays into the ORGANIZER account for that game. Setting `paylink_hours` (default 72).
+- Migration 0005. Tests: 26 new (gamepay.test.js); whole suite 325 pass, 0 fail, on both node and MNP_DB=do. IT Services: 17 new, 77 pass + 1 old failure (retention test, not ours).
+- Falsifiability (break, see fail, restore): payer check removed -> GB6 (+GB7, GL2) fail; gate payer check removed -> GB6 fails; IT Services Moneypenny-only check removed -> access test fails; outbox "once per payment" removed -> duplicate test fails. Honest gap: the three "already paid" guards are layered; removing all of them is caught only by GL1, so exactly-once leans on reserve idempotency plus these guards. Auditors: please probe this.
+
+### Needs owner (nothing here was done)
+1. Deploy go for IT Services branch + migration 0015 (adds Moneypenny site row, inactive), and for Moneypenny + migration 0005.
+2. Issue Moneypenny's IT Services site key and set that site row active=1. Issue a Moneypenny purchase key; set MNP_BASE_URL / MNP_KEY_ID / MNP_KEY_SECRET on IT Services; ITS_BASE_URL / ITS_SITE / ITS_SITE_KEY on the Moneypenny Worker.
+3. Confirm the DEPLOYED payframe allow-list and CSP include console.corporatetambola.com (the source does; deployed copy unchecked).
+4. Hook the scheduler to POST /api/pay/credit-outbox-run (every 30 min, with reconcile).
+5. Rs 1 live test payment; confirm rate and pack list; Razorpay written confirmation.
+6. Register the game server's webhook endpoint for `game.paid`.
+### Known gaps
+- Spend keys are tenant-wide, not product-bound (design 13/14; hard gate before console phase).
+- All webhook endpoints receive all events (game filters on data.product / game_ref).
+- Payee e-mail is unverified; used only to match order to payment.
+
+suiteRulesVersion: 1.1 (docs/SUITE_RULES.md)
+
+### Audit results and follow-ups (20 Nov 2026)
+- Auditor A and Auditor B: Moneypenny `ea2469c` PASS, IT Services `ba539e9` PASS (reports in marketing-ledger/boss: AUDIT-gamepay-A / -B). No Blocker or High.
+- Follow-up commits (nothing in ea2469c / ba539e9 was changed):
+  - Moneypenny `fc91f96` TEST ONLY: 12 guard tests GG1-GG12 (test/gamepay-guards.test.js). Each shown to fail when its single guard is removed (12 of 12 caught); `git diff ea2469c fc91f96 -- src` is empty. Suite 337/337 on node and MNP_DB=do.
+  - Moneypenny `e7ae70d` DOCS ONLY (suite rules v1.1).
+  - IT Services `7d7d78f` PRODUCTION CODE (needs re-audit): refunded/disputed payments never pushed; 401/403 retried; `?requeue=1`; run answers 503 `credit_push_dead` while any row is dead. 4 new tests, each break-proven. Suite 81 pass + 1 old retention failure.
+  - IT Services `7d3d0b0` DOCS ONLY: docs/REFUNDS.md (refund procedure), suite rules.
+- Not changed (audit Medium items left for the console or owner): M-M2/M-C2 price shown must be sent by the console; M-M5/M-C1 game id squatting and ownership check (console); L4 pay-link token in the query string; L5 link validity wording (72 h vs 7 days).
+
+### Deploy checklist (DO NOT RUN until the console re-audit passes and BOSS says go)
+1. Re-audit IT Services `7d7d78f` (code change) and confirm tests green.
+2. Read current Cloudflare deployment ids RIGHT BEFORE deploy and write them here as rollback ids: IT Services Pages project `itservices-rajat-agarwal` (previous deployment id), Moneypenny Worker `moneypenny` (previous version id): ______ / ______.
+3. IT Services: `python build.py`; apply D1 migration 0015 to `itservices-payments`; `wrangler pages deploy dist --project-name itservices-rajat-agarwal --branch main`.
+4. Moneypenny: `wrangler deploy` (migration 0005 applies on first request). No Vercel.
+5. Owner: issue the Moneypenny site key on IT Services and set the site row active=1; issue Moneypenny's purchase key; set `MNP_BASE_URL/MNP_KEY_ID/MNP_KEY_SECRET` on IT Services and `ITS_BASE_URL/ITS_SITE/ITS_SITE_KEY` on Moneypenny; confirm the deployed payframe lists console.corporatetambola.com; hook the scheduler to `/api/pay/credit-outbox-run` (watch for 503); Rs 1 test evidence (owner says done earlier: cite it); register the game `game.paid` webhook.
+6. Rollback: IT Services: redeploy the previous Pages deployment id; Moneypenny: `wrangler rollback` to the previous version id. Migrations only add tables/columns, so rolling code back is safe; leave the site row inactive to stop the chain.
+
+### DEPLOYED DARK (20 Nov 2026, owner go typed in this session) — result
+| What | Id | Notes |
+|---|---|---|
+| IT Services Pages `itservices-rajat-agarwal` (production) | NEW `b533b4c2` ; PREVIOUS `6fde89d8` (rollback) | built from merge `704dc75` on branch `deploy/mnp-credit-orders-2026-11-20` = audited `7d3d0b0` + the live visitor-dashboard commit `874fc84` (live was NOT in the audited branch; deploying the audited branch alone would have removed the owner dashboard). The merge adds no code of its own; file lists are disjoint. Tests on the merge: 97 pass + the 1 old retention failure. |
+| IT Services D1 `itservices-payments` | migration 0015 applied with `d1 execute --file` | additive only (site row inactive, product row, `credit_outbox`). The live DB has no d1_migrations records, so `d1 migrations apply` was NOT used. No payment rows read or written. |
+| Moneypenny Worker `moneypenny` | NEW version `8893855d-be23-4308-80dd-b80de69c25ce` at 100% ; PREVIOUS `5d8ac727-536d-4174-9fa3-52fe6dd96b06` (rollback) | src identical to `ea2469c`. `wrangler deploy` uploaded but its route step failed (token lacks zone Workers-routes access); promoted with `wrangler versions deploy`. Custom domain was already set. Migration 0005 runs on the first authenticated request (none made). |
+Rollback: Moneypenny `npx wrangler@3 versions deploy 5d8ac727-536d-4174-9fa3-52fe6dd96b06@100% --name moneypenny -y`. IT Services: Cloudflare dashboard > Pages > itservices-rajat-agarwal > Deployments > `6fde89d8` > Rollback (migration 0015 is additive: leave it; leave the Moneypenny site row inactive).
+Smoke tests (no money, no keys): IT Services credit-order and credit-verify without a key answer 401; credit-outbox-run without key 404; payframe pay.js on the new deployment lists https://console.corporatetambola.com; home 200; /api/console/visitors answers 404 unauthenticated on both old and new (unchanged). Moneypenny: every route answers 401 "unsigned" without keys (game_pay/status, quote, start, payment_confirmed). Dark: no keys issued, no ITS_* vars on Moneypenny (rail unconfigured), Moneypenny site row on IT Services inactive and keyless.
+Not tested live (needs keys, owner): authenticated routes, migration 0005 first run, a real payment.
+
+### Follow-ups (not blockers, from the re-audit)
+- M-5: a dead row for a refunded payment needs a manual dismiss (it re-dies on every requeue by design and keeps the 503 alert on).
+- Missing test: a 403 reply is retried (only 401 is tested).
+
+### OWNER-ONLY steps left to switch it on, in order
+1. Issue Moneypenny's IT Services site key (store hash on the IT Services site row) and set that row `active=1`.
+2. Issue Moneypenny's purchase key; set `MNP_BASE_URL`, `MNP_KEY_ID`, `MNP_KEY_SECRET` on IT Services (Pages secrets) and `ITS_BASE_URL`, `ITS_SITE`, `ITS_SITE_KEY` on the Moneypenny Worker.
+3. Set the rate (and confirm the pack list `inr_packs`) in Moneypenny settings.
+4. Hook the scheduler to `POST /api/pay/credit-outbox-run` (watch for 503).
+5. Register the game server's `game.paid` webhook endpoint.
+6. Rs 1 live test payment (owner says done earlier; cite the record).
+7. Console flag `PAY_VIA_MONEYPENNY` to 1.

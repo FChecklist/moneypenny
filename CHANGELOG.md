@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 - 2026-12-04 (the paid path: game pay chain merged with the invoice engine, not deployed)
+- Merged branch `game-pay-chain` (IT Services rail adapter, per-game pay chain: quote, start, confirm, signed `payment_confirmed`, status, pay link, migration `0005_game_pay.sql`, signed `game.paid` event) into the invoice-engine line (payee fixes, price-block FX, invoice engine). Both kept; conflicts explained in ../REPORT.md. The migration keeps its audited file name, so a database that already ran it (or that ran `0005_fx_max_age_24h.sql` without it) applies only what is missing.
+- The Worker now picks the real IT Services rail when `ITS_BASE_URL`, `ITS_SITE` and `ITS_SITE_KEY` are all set (`railFromEnv`); with any of them missing it keeps the rail that refuses.
+- Rail matches the live IT Services 0.2.2 exactly: `POST /api/pay/credit-order` with header `x-site-key` and body `{ site, payment_ref (our order id), mp_order_ref, credits, amount_minor, currency: "INR", payer_email, game_id? }`; verify through `/api/pay/credit-verify`. IT Services calls back `POST /v1/game_pay/payment_confirmed` (purchase key, `Idempotency-Key: pay:<path>:<payment id>`); `paid_at` (epoch ms) is used for the invoice date when it is sent.
+- A refusal that cannot change by asking again (401 wrong key or site, 400 pack not on IT Services' price list or wrong amount, 409, USD, an answer with a different amount) fails the order at once and lists it among the dead letters. Network errors and 5xx still wait and retry.
+- An order made for a game now carries the game's product and game id, so its invoice is issued at confirm instead of waiting for a person (`invoice_pending`).
+- `GET /health`: `rail.ok` is true only when the rail is configured AND IT Services answers its ping AND accepts the site key (an order for 0 credits that is refused after the key check; nothing is created). The answer is remembered 30 seconds. A deployed service never reports the stub or the refusing rail as working.
+- `scripts/call.js`: one signed call to a deployed Moneypenny with a key the owner holds (settings, catalogue, game start). Key read from the environment, never printed.
+- `docs/GO-LIVE-PAID-PATH.md`: secret names on both sides and which must match, site registration, deploy order, rollback, the Rs 1 test.
+- Tests: 22 new (`test/itservices-contract.test.js`) against a stand-in built from the live IT Services rules (`test/fake-itservices.js`); whole suite 390 on node and on the Durable Object adapter.
+
 ## 0.3.1 - 2026-12-04 (invoice engine fix round 2, not deployed)
 - Signed invoice view link now expires: the expiry (default 30 days) is inside the signed data and in the URL (`/inv/<id>?e=<seconds>&s=<sig>`). An expired link, a changed or missing expiry and an old-style link all get the same 404 as a bad signature. Every pull answer, webhook and e-mail carries a fresh link.
 - Rajat Sir (`startup`) now has registry code COA, so its applied items get `MPC-COA-YYYYMMDD-NNNNNN`. Its mailbox rajat@rajatsir.com is ready (tested both ways 4 Dec 2026): its e-mail is sent. PROJEXA (zara@) and Veridian stay held.

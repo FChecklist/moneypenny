@@ -58,7 +58,7 @@ Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, releas
 <ts>
 <body>`). A signed call works once. Actions: `create_tenant {name}` (only while no tenant exists; the keys are shown once), `issue_key {scope, label, tenant_id?}`, `revoke_key {key_id}`, `set_rate {rate, reason}` (INR per US$1; refused if outside 10-500 or more than 50% from the current rate). The global off-switch also stops `create_tenant`, `issue_key` and `set_rate`; `revoke_key` always works. Use `node scripts/setup.js <url> '<json>'` with `MNP_MASTER_SECRET` set in the environment.
 
-## Invoice routes (v0.3.1): see docs/INVOICE-API.md
+## Invoice routes (v0.3.1+): see docs/INVOICE-API.md
 
 | Call | What |
 |---|---|
