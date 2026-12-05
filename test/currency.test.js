@@ -71,3 +71,30 @@ test('C5: a pay link keeps the host\'s currency; the payee sees the table figure
   assert.equal((await s.api.get(`/v1/game_pay/link?token=${l2.body.token}`)).body.currency, 'INR');
   assert.equal((await mk('G-EUR-1', 'EUR')).status, 400);
 });
+
+test('C6: starting a pay link opens the order in the link currency; another currency is refused; a legacy link stays INR', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { inr_packs: INR_PACKS });
+  const cat = (await s.db.first('SELECT product, item, credits FROM catalogue_item WHERE active = 1 ORDER BY credits LIMIT 1'));
+  const mk = (ref, currency) => s.api.post('/v1/game_pay/link', { order_ref: ref, product: cat.product, item: cat.item, email: 'org@x.com', ...(currency ? { currency } : {}) });
+  const start = (token, currency) => s.api.post('/v1/game_pay/link/start', { token, payer_email: 'payee@x.com', ...(currency ? { currency } : {}) });
+  // a US$ link started with no currency opens a US$ order, for the amount the payee was shown
+  const u = (await mk('G-USD-S1', 'USD')).body.token;
+  const shown = (await s.api.get(`/v1/game_pay/link?token=${u}`)).body;
+  const go = await start(u);
+  assert.equal(go.status, 200, JSON.stringify(go.body));
+  assert.equal(go.body.order.currency, 'USD');
+  assert.equal(go.body.order.amount_minor, shown.amount_minor);
+  // a US$ link started with INR is refused, both on start and on view
+  const u2 = (await mk('G-USD-S2', 'USD')).body.token;
+  const bad = await start(u2, 'INR');
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.error?.code, 'bad_currency', JSON.stringify(bad.body));
+  assert.equal((await s.api.get(`/v1/game_pay/link?token=${u2}&currency=INR`)).status, 400);
+  // a legacy link (no stored currency) still opens INR
+  const leg = (await mk('G-LEG-S1')).body.token;
+  await s.db.run('UPDATE game_pay_link SET currency = NULL');
+  const lg = await start(leg);
+  assert.equal(lg.status, 200, JSON.stringify(lg.body));
+  assert.equal(lg.body.order.currency, 'INR');
+});
