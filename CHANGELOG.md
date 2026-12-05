@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0 - 2026-12-06 (INR and US$ from one price table; not deployed)
+Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (India) and US$ (rest of world); the one price list is housie common.js `TB.PACKS`; no fx for amounts; refunds return in the currency paid.
+- `USD_PACKS` (src/settings.js): the fixed US$ price in cents of the eight table packs (3,400 credits = US$34 ... 42,100 = US$421). `priceMinor` uses it for USD, so a US$ pack is never priced from the exchange rate and a USD order works while the rate is stale. A USD pack order is stored with `fixed_price = 1`.
+- `GET /v1/game_pay/quote` reads `currency` (INR or USD, else 400 `bad_currency`); `to_buy` is priced in that currency.
+- Credits keep the currency they were paid in: a returned (reinstated) lot and its ledger entry carry the source lot's currency; `returned_lots[].currency` in the refund answer.
+- `GET /v1/balance` adds `by_currency` (credits per currency; a paid lot with no currency counts as INR; currency-free bonus under `none`).
+- Pay links keep the host's currency (BOSS ruling 6 Dec 2026): `POST /v1/game_pay/link` takes `currency` (INR/USD, else 400), stored on the link; `GET /v1/game_pay/link` uses it when no `currency` is asked. Migration 0007_paylink_currency.sql (one nullable column); lot.currency and entry.currency already existed.
+- Tests: `test/currency.test.js` (C1-C5).
+Fix round 1 (audit 0.5.0-B FAIL steps 3 and 8 on 1643157):
+- Credits pay only an order in their own currency: `reserve` uses only lots whose currency equals the order currency (INR or USD); a paid lot (bought, commission) with no currency is legacy and counts as INR; a bonus lot with no currency was never paid in any currency and stays usable for either (within the bonus share, as before). Short of that currency = the usual cash-due answer; never the other currency, never converted. `reserve_item` takes an optional `currency` and then uses only that currency's credits (402 `insufficient_credits` if short); without it a price-list spend stays credit-only as before. Returned credits keep the source lot's currency and the 365-day end.
+- Tests: `test/currency-spend.test.js` (CS1-CS7), each seen red with its filter removed. `test/fx.test.js` hold-rate test now buys INR credits for its INR order (it had paid an INR order from US$ credits).
+Fix round 2 (audit 0.5.0-A2 FAIL M1 on cd4d442): `POST /v1/game_pay/link/start` opens the order in the pay link's stored currency, so the order matches the amount the payee was shown; a different `currency` in the request is refused (400 `bad_currency`), on start and on `GET /v1/game_pay/link`; a legacy link (no stored currency) keeps the old INR base behaviour. Test C6.
+
 ## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; not deployed)
 Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
 - `POST /v1/refund` `type:"order"`: credits given back for a cancelled, fully paid order are now valid to 23:59:59.999 IST (UTC+5:30) on day 365 counted from the India-time date of the return (the cancellation date). Was: the old end, or at least 30 days from the return. A returned lot is never made shorter than the lot it came from (the later end wins; no end stays no end).

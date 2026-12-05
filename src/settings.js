@@ -216,6 +216,8 @@ export function minorFromCredits(s, cur, credits) {
 /** The packs in force: the owner's one-off ₹1 test pack (setting inr_test_pack, null by default) under the real list; a real pack of the same size wins. */
 export const livePacks = (s) => ({ ...(s.inr_test_pack ?? {}), ...(s.inr_packs ?? {}) });
 /** Fixed INR list price (paise) of a listed pack, or null when the size is not a pack. */
+/** Owner table 6 Dec 2026 (housie common.js TB.PACKS): the US$ list price in cents per pack. Fixed, never derived from an exchange rate. */
+export const USD_PACKS = Object.freeze({ 3400: 3400, 5100: 5100, 6700: 6700, 8400: 8400, 10100: 10100, 16900: 16900, 25300: 25300, 42100: 42100 });
 export function packPrice(s, credits) {
   const packs = livePacks(s);
   const p = Object.hasOwn(packs, String(credits)) ? packs[String(credits)] : null;

@@ -3,7 +3,7 @@
 // rail (IT Services) through a pluggable adapter. Rail calls wait in an outbox, are retried, and end
 // up as dead letters a person can requeue. Phase 0 ships only the stub rail.
 import { ApiError, MIN, newId, int, ref, isUniqueError, canonEmail } from './util.js';
-import { getSettings, minorFromCredits, creditsFromMinor, fmtUsd, fmtCredits, displayText, packPrice, fmtInr } from './settings.js';
+import { getSettings, minorFromCredits, creditsFromMinor, fmtUsd, fmtCredits, displayText, packPrice, fmtInr, USD_PACKS } from './settings.js';
 import { findAccount, ensureAccount } from './accounts.js';
 import { creditPurchase, payId, findPayment } from './wallet.js';
 import { settleForOrder } from './gamepay.js';
@@ -52,6 +52,7 @@ const roundInr = (s, minor) => (s.inr_round_to_rupee ? Math.ceil(minor / 100) * 
 
 /** Cash price of some credits in INR or USD, rounded in our disfavour never: always enough to cover the credits. */
 export function priceMinor(s, cur, credits) {
+  if (cur === 'USD' && Object.hasOwn(USD_PACKS, String(credits))) return USD_PACKS[String(credits)]; // owner table 6 Dec 2026, never fx
   if (cur === 'INR') { const fixed = packPrice(s, credits); if (fixed != null) return fixed; } // a listed pack costs exactly its list price
   const raw = minorFromCredits(s, cur, credits);
   return cur === 'INR' ? roundInr(s, raw) : raw;
@@ -79,7 +80,7 @@ export async function quote(ctx, credits, currency = null) {
     credits_text: `${fmtCredits(credits)} ${s.unit_label}`,
     currency_name: s.currency_name,
     usd: fmtUsd(s, credits),
-    usd_minor: minorFromCredits(s, 'USD', credits),
+    usd_minor: priceMinor(s, 'USD', credits),
     inr_fixed: packPrice(s, credits) != null,
     inr_minor: s.fx_state === 'stale' && packPrice(s, credits) == null ? null : priceMinor(s, 'INR', credits), // no price without a usable rate
     pay_in: ['INR', 'USD'],
@@ -110,7 +111,7 @@ export async function buyCredits(ctx, b, { gameRef = null, payerEmail = null } =
   const credits = int(b.credits, 'credits', { min: s.buy_min_credits, max: s.buy_max_credits });
   const cur = b.currency ?? s.base_currency;
   if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
-  const fixed = cur === 'INR' && packPrice(s, credits) != null;
+  const fixed = (cur === 'INR' && packPrice(s, credits) != null) || (cur === 'USD' && Object.hasOwn(USD_PACKS, String(credits)));
   if (cur === 'INR' && s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'rate_source_not_configured', 'Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in USD for now.');
   if (cur === 'INR' && !fixed && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in USD.');
   const amount = priceMinor(s, cur, credits);

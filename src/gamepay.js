@@ -187,7 +187,8 @@ export async function gameQuote(ctx, q) {
   const short = g?.status === 'paid' ? 0 : cat.credits - have;
   const price = await quote(ctx, cat.credits);
   const bal = await getBalance(ctx, email);
-  const cur = s.base_currency;
+  const cur = q.get('currency') ?? s.base_currency;
+  if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const pack = short > 0 ? packFor(s, short) : null;
   const packPriceMinor = pack ? (await quote(ctx, pack)) : null;
   return {
@@ -312,9 +313,11 @@ export async function createLink(ctx, b) {
   }
   const s = await getSettings(ctx);
   await ctx.db.run("UPDATE game_pay_link SET status = 'revoked' WHERE tenant_id = ? AND game_ref = ? AND status = 'active'", ctx.tenantId, gameRef); // one live link per game
+  const linkCur = b.currency ?? null; // the host's INR / USD choice travels with the link
+  if (linkCur !== null && linkCur !== 'INR' && linkCur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const expires = ctx.now() + s.paylink_hours * HOUR;
-  await ctx.db.run('INSERT INTO game_pay_link (token_hash, tenant_id, game_ref, status, expires_at, created_at) VALUES (?,?,?,?,?,?)', await hashToken(token), ctx.tenantId, gameRef, 'active', expires, ctx.now());
+  await ctx.db.run('INSERT INTO game_pay_link (token_hash, tenant_id, game_ref, status, expires_at, created_at, currency) VALUES (?,?,?,?,?,?,?)', await hashToken(token), ctx.tenantId, gameRef, 'active', expires, ctx.now(), linkCur);
   return { order_ref: gameRef, token, expires_at: expires };
 }
 
@@ -324,7 +327,7 @@ export async function linkInfo(ctx, q) {
   const g = await loadGame(ctx, l.game_ref);
   if (g.status === 'paid') return { status: 'paid', order_ref: g.game_ref, product: g.product, item: g.item };
   const s = await getSettings(ctx);
-  const cur = q.get('currency') ?? s.base_currency;
+  const cur = linkCurrency(l, q.get('currency')) ?? s.base_currency;
   if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const acc = await accountOf(ctx, g.account_id);
   const cat = await catalogueItem(ctx, g.product, g.item);
@@ -340,6 +343,13 @@ export async function linkInfo(ctx, q) {
   return { status: 'open', order_ref: g.game_ref, product: g.product, item: g.item, amount_minor: amount, currency: cur, amount_text: fmtMoney(cur, amount), expires_at: l.expires_at };
 }
 
+/** A pay link made in a currency is paid in that currency only; a legacy link (no currency) keeps the old behaviour. */
+function linkCurrency(l, asked) {
+  if (l.currency == null) return asked ?? null;
+  if (asked != null && asked !== l.currency) throw new ApiError(400, 'bad_currency', `This pay link is in ${l.currency}. Kindly pay in ${l.currency}.`);
+  return l.currency;
+}
+
 /** The payee starts paying. The credits will go to the organizer's account; the payee's e-mail is only what the payment is matched to. */
 export async function linkStart(ctx, b) {
   const l = await linkOf(ctx, b.token);
@@ -351,7 +361,7 @@ export async function linkStart(ctx, b) {
   if (acc.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');
   const cat = await catalogueItem(ctx, g.product, g.item);
   if (cat.credits !== g.credits) throw new ApiError(409, 'price_changed', 'The price has changed.');
-  const order = await openOrder(ctx, g, acc, { currency: b.currency ?? null, payer });
+  const order = await openOrder(ctx, g, acc, { currency: linkCurrency(l, b.currency ?? null), payer });
   if (!order) throw new ApiError(409, 'nothing_due', 'Nothing is due for this game.');
   await audit(ctx, 'game_pay.link_start', { game_ref: g.game_ref, order_id: order.order_id });
   const v = await view(ctx, await loadGame(ctx, g.game_ref));
