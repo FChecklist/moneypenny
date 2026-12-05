@@ -30,6 +30,10 @@ function allocate(lots, limit, bonusCap, canUseBonus) {
   return parts;
 }
 const sum = (parts) => parts.reduce((a, p) => a + p.take, 0);
+/** Owner ruling 6 Dec 2026: credits keep the currency they were paid in; a lot with no currency (legacy, bonus) counts as INR. */
+export const lotCurrency = (l) => l.currency ?? 'INR';
+/** Only the lots of this currency may pay. Never the other currency, never converted. */
+const ofCurrency = (lots, cur) => lots.filter((l) => lotCurrency(l) === cur);
 
 const saleOf = (origin) => (origin && /^sale:/i.test(origin) ? origin.slice(5).toLowerCase() : null);
 /** Credits a refund of the sale still claims (they were held, spent or in a conversion when it was refunded). 0 if none. */
@@ -77,10 +81,11 @@ export async function reserve(ctx, b) {
   if (done) throw new ApiError(409, 'order_already_paid_with_credits', 'This order was already completed.');
 
   const now = ctx.now();
-  const lots = await ctx.db.all(
+  const allLots = await ctx.db.all(
     'SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?) AND eligible_at <= ?',
     ctx.tenantId, acc.id, now, now,
   );
+  const lots = ofCurrency(allLots, cur); // an INR order is paid only from INR credits, a USD order only from USD credits
   const canUseBonus = !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits;
   const bonusCap = Math.floor((orderCredits * s.bonus_max_order_pct) / 100);
 
@@ -125,12 +130,13 @@ async function placeHold(ctx, s, acc, parts, h) {
   return { holdId, expiresAt };
 }
 
-/** What of `need` credits this person could spend right now (nothing is written). `acc` may be null. */
-export async function usableCredits(ctx, s, acc, need) {
+/** What of `need` credits this person could spend right now (nothing is written). `acc` may be null. `currency` (INR/USD) limits it to that currency's credits. */
+export async function usableCredits(ctx, s, acc, need, currency = null) {
   const now = ctx.now();
-  const lots = acc
+  let lots = acc
     ? await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?) AND eligible_at <= ?', ctx.tenantId, acc.id, now, now)
     : [];
+  if (currency != null) lots = ofCurrency(lots, currency); // a spend in a currency uses only that currency's credits
   const canUseBonus = acc ? !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits : false;
   const parts = allocate(lots, need, Math.floor((need * s.bonus_max_order_pct) / 100), canUseBonus);
   return { parts, have: sum(parts) };
@@ -149,6 +155,9 @@ export async function reserveItem(ctx, b) {
   if (!cat) throw new ApiError(404, 'no_item', 'No such item on the price list.');
   if (b.credits != null && b.credits !== cat.credits) throw new ApiError(409, 'price_changed', 'The price has changed.', { price_credits: cat.credits });
   const need = cat.credits;
+  // A price-list item costs credits, not money. When the caller names a currency, only that currency's credits pay.
+  const spendCur = b.currency ?? null;
+  if (spendCur !== null && spendCur !== 'INR' && spendCur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const acc = await findAccount(ctx, b.email);
   if (acc && acc.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');
   const open = await ctx.db.first("SELECT id, account_id, credits, product, item, expires_at FROM hold WHERE tenant_id = ? AND order_ref = ? AND status = 'held'", ctx.tenantId, orderRef);
@@ -159,7 +168,7 @@ export async function reserveItem(ctx, b) {
   if (open) throw new ApiError(409, 'order_has_open_hold', 'This order already has a hold. Capture or release it first.');
   const done = await ctx.db.first("SELECT id FROM hold WHERE tenant_id = ? AND order_ref = ? AND status = 'captured'", ctx.tenantId, orderRef);
   if (done) throw new ApiError(409, 'order_already_paid_with_credits', 'This order was already completed.');
-  const { parts, have } = await usableCredits(ctx, s, acc, need);
+  const { parts, have } = await usableCredits(ctx, s, acc, need, spendCur);
   if (have < need) throw new ApiError(402, 'insufficient_credits', 'Not enough credits for this.', { price_credits: need, usable_credits: have, short_by: need - have });
   const { holdId, expiresAt } = await placeHold(ctx, s, acc, parts, { orderRef, orderMinor: 0, cur: 'CRD', credits: need, cashDue: 0, product, item, applyMeta: cleanApplyMeta(b) });
   return { hold_id: holdId, credits: need, product, item, expires_at: expiresAt };

@@ -47,7 +47,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   const acc = await findAccount(ctx, email);
   const now = ctx.now();
   let r = { balance: 0, can_convert: 0, settling: 0, next_expiry: null };
-  const byCurrency = {}; // credits held per paid currency (INR, USD); unpaid credits (bonus etc.) under 'none'
+  const byCurrency = {}; // credits held per currency (INR, USD); a lot with no currency (legacy, bonus) counts as INR, as spending does
   const buckets = { bought: 0, bonus: 0, commission: 0 };
   const convertible = s.conversion_enabled && s.tds_rate_bps != null && s.fx_state !== 'stale';
   if (acc) {
@@ -58,7 +58,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
     let balance = 0, settling = 0, convert = 0, next = null;
     for (const l of lots) {
       balance += l.remaining;
-      const k = l.currency ?? 'none'; byCurrency[k] = (byCurrency[k] ?? 0) + l.remaining;
+      const k = l.currency ?? 'INR'; byCurrency[k] = (byCurrency[k] ?? 0) + l.remaining;
       buckets[l.bucket] += l.remaining;
       if (l.bucket === 'commission') {
         if (l.eligible_at > now) settling += l.remaining;

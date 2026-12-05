@@ -5,9 +5,12 @@ Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (Indi
 - `USD_PACKS` (src/settings.js): the fixed US$ price in cents of the eight table packs (3,400 credits = US$34 ... 42,100 = US$421). `priceMinor` uses it for USD, so a US$ pack is never priced from the exchange rate and a USD order works while the rate is stale. A USD pack order is stored with `fixed_price = 1`.
 - `GET /v1/game_pay/quote` reads `currency` (INR or USD, else 400 `bad_currency`); `to_buy` is priced in that currency.
 - Credits keep the currency they were paid in: a returned (reinstated) lot and its ledger entry carry the source lot's currency; `returned_lots[].currency` in the refund answer.
-- `GET /v1/balance` adds `by_currency` (credits per paid currency; unpaid credits under `none`).
+- `GET /v1/balance` adds `by_currency` (credits per currency; a lot with no currency counts as INR).
 - Pay links keep the host's currency (BOSS ruling 6 Dec 2026): `POST /v1/game_pay/link` takes `currency` (INR/USD, else 400), stored on the link; `GET /v1/game_pay/link` uses it when no `currency` is asked. Migration 0007_paylink_currency.sql (one nullable column); lot.currency and entry.currency already existed.
 - Tests: `test/currency.test.js` (C1-C5).
+Fix round 1 (audit 0.5.0-B FAIL steps 3 and 8 on 1643157):
+- Credits pay only an order in their own currency: `reserve` uses only lots whose currency equals the order currency (INR or USD); a lot with no currency (legacy, bonus) counts as INR. Short of that currency = the usual cash-due answer; never the other currency, never converted. `reserve_item` takes an optional `currency` and then uses only that currency's credits (402 `insufficient_credits` if short); without it a price-list spend stays credit-only as before. Returned credits keep the source lot's currency and the 365-day end.
+- Tests: `test/currency-spend.test.js` (CS1-CS6), each seen red with the filter removed.
 
 ## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; not deployed)
 Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
