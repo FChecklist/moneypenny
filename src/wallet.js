@@ -47,16 +47,18 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   const acc = await findAccount(ctx, email);
   const now = ctx.now();
   let r = { balance: 0, can_convert: 0, settling: 0, next_expiry: null };
+  const byCurrency = {}; // credits held per paid currency (INR, USD); unpaid credits (bonus etc.) under 'none'
   const buckets = { bought: 0, bonus: 0, commission: 0 };
   const convertible = s.conversion_enabled && s.tds_rate_bps != null && s.fx_state !== 'stale';
   if (acc) {
     const lots = await ctx.db.all(
-      'SELECT bucket, remaining, expires_at, eligible_at, created_at FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?)',
+      'SELECT bucket, remaining, expires_at, eligible_at, created_at, currency FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?)',
       ctx.tenantId, acc.id, now,
     );
     let balance = 0, settling = 0, convert = 0, next = null;
     for (const l of lots) {
       balance += l.remaining;
+      const k = l.currency ?? 'none'; byCurrency[k] = (byCurrency[k] ?? 0) + l.remaining;
       buckets[l.bucket] += l.remaining;
       if (l.bucket === 'commission') {
         if (l.eligible_at > now) settling += l.remaining;
@@ -69,6 +71,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   }
   const out = {
     ...r,
+    by_currency: byCurrency,
     conversion_enabled: !!s.conversion_enabled,
     fx_stale: s.fx_state === 'stale',
     display: {

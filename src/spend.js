@@ -291,13 +291,15 @@ async function refundOrder(ctx, b) {
     let expires = p.expires_at;
     if (expires != null) expires = Math.max(expires, endOfIstDayAfter(now, s.returned_expiry_days));
     const id = newId('lot');
+    // Owner ruling 6 Dec 2026: credits come back in the currency they were paid in (the source lot's currency).
+    const cur = (await ctx.db.first('SELECT currency FROM lot WHERE id = ?', p.lot_id))?.currency ?? null;
     await ctx.db.run(
-      "INSERT INTO lot (id, tenant_id, account_id, bucket, original, remaining, created_at, expires_at, eligible_at, source, source_ref, origin) VALUES (?,?,?,?,?,?,?,?,?,'reinstate',?,?)",
-      id, ctx.tenantId, h.account_id, p.bucket, keep, keep, now, expires, 0, `${h.id}:${p.lot_id}:${p.refunded}`, p.origin,
+      "INSERT INTO lot (id, tenant_id, account_id, bucket, original, remaining, created_at, expires_at, eligible_at, source, source_ref, origin, currency) VALUES (?,?,?,?,?,?,?,?,?,'reinstate',?,?,?)",
+      id, ctx.tenantId, h.account_id, p.bucket, keep, keep, now, expires, 0, `${h.id}:${p.lot_id}:${p.refunded}`, p.origin, cur,
     );
-    await post(ctx, { accountId: h.account_id, bucket: p.bucket, delta: keep, kind: 'reinstate', ref: h.id, lotId: id });
+    await post(ctx, { accountId: h.account_id, bucket: p.bucket, delta: keep, kind: 'reinstate', ref: h.id, lotId: id, currency: cur });
     returned += keep;
-    lots.push({ lot_id: id, bucket: p.bucket, credits: keep, expires_at: expires });
+    lots.push({ lot_id: id, bucket: p.bucket, credits: keep, expires_at: expires, currency: cur });
   }
   // the bonus unlock a cash-paid order earned goes back in proportion to what is returned
   if (h.cash_due_minor > 0 && h.payment_ref) {

@@ -187,7 +187,8 @@ export async function gameQuote(ctx, q) {
   const short = g?.status === 'paid' ? 0 : cat.credits - have;
   const price = await quote(ctx, cat.credits);
   const bal = await getBalance(ctx, email);
-  const cur = s.base_currency;
+  const cur = q.get('currency') ?? s.base_currency;
+  if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const pack = short > 0 ? packFor(s, short) : null;
   const packPriceMinor = pack ? (await quote(ctx, pack)) : null;
   return {
