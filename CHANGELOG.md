@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.4.1 - 2026-12-04 (paid path fix round 2, not deployed)
+## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026)
+Release record (added 5 Dec 2026):
+- Audits: OnePlus mnp2-A PASS and mnp2-B PASS on 7936165 (earlier round: mnp-A FAIL, mnp-B PASS on fac93b8; invoice engine mnpinv-A/B FAIL on e14a87c, fixed in 1a1cec7). Reports kept in ops-register audit-reports/2026-12-05/.
+- Deployed dark 5 Dec (go-live steps 1-5): Worker version a635e129 with the Hub off-switch (511142a); rollback 8893855d.
+- Rail on 5 Dec about 09:00 IST (steps 6-8): IT Services call-back purchase key mk_ef5c5a1fbb9743bdbe; IT Services redeployed as f692dde1 (rollback 681d0fae); site key set; ITS_BASE_URL and ITS_SITE in ead9d52; Worker version aacd1fab (rollback a635e129). /health: rail ok true.
+- Still to do: step 9 (scheduler) and step 10 (owner Rs 1 test); the console switches to paying through Moneypenny only after that.
+
 - Every amount a payer or the owner can read now uses the rupee sign with Indian grouping (`₹2,39,900`), never a letter abbreviation before a number: the game pay quote and pay link (`amount_text`), the quote's `display_text`, the settings table, the docs, STATE, README and the contract. One formatter, `fmtInr` in `src/settings.js`, needs no locale data. A test (`test/rupee.test.js`) reads every shipped file and fails if the old text comes back.
 - The owner's ₹1 test now works as documented: a new setting `inr_test_pack` (null by default) takes exactly one pack priced exactly 100 paise, for example `{"100":100}`. It sits next to the real list only while set, a real pack of the same size wins, and `inr_packs` still refuses a price below 40 paise a credit. The real price table is not changed. `scripts/call.js` and `docs/GO-LIVE-PAID-PATH.md` section 7 use it, with the matching `CREDIT_PACKS` `{"100":100}` on IT Services.
 - `wrangler.toml` comment no longer names a plan; the README line, the API summary and the code comment about the hand-given bonus no longer use that word either.
