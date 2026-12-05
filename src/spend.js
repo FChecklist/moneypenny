@@ -30,10 +30,14 @@ function allocate(lots, limit, bonusCap, canUseBonus) {
   return parts;
 }
 const sum = (parts) => parts.reduce((a, p) => a + p.take, 0);
-/** Owner ruling 6 Dec 2026: credits keep the currency they were paid in; a lot with no currency (legacy, bonus) counts as INR. */
-export const lotCurrency = (l) => l.currency ?? 'INR';
-/** Only the lots of this currency may pay. Never the other currency, never converted. */
-const ofCurrency = (lots, cur) => lots.filter((l) => lotCurrency(l) === cur);
+/**
+ * Owner ruling 6 Dec 2026: credits keep the currency they were paid in. A paid lot (bought, commission) with no
+ * currency is a legacy lot and counts as INR. A bonus lot with no currency was never paid in any currency
+ * (a gift): it is not tied to one and may help pay either, within the bonus share as before.
+ */
+export const lotCurrency = (l) => l.currency ?? (l.bucket === 'bonus' ? null : 'INR');
+/** Only the lots of this currency (plus currency-free bonus) may pay. Never the other currency, never converted. */
+const ofCurrency = (lots, cur) => lots.filter((l) => { const c = lotCurrency(l); return c === null || c === cur; });
 
 const saleOf = (origin) => (origin && /^sale:/i.test(origin) ? origin.slice(5).toLowerCase() : null);
 /** Credits a refund of the sale still claims (they were held, spent or in a conversion when it was refunded). 0 if none. */

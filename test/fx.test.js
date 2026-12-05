@@ -172,7 +172,7 @@ test('a hold keeps its rate; the cash it collects is booked at that rate', async
   await s.admin.put('/v1/admin/settings', { fx_margin_bps: 0 }); // flat rate unless a test says otherwise
   await refreshRates(s.db, src({ INR: 70 }), DAY0);
   s.clock.t = DAY0 + 3600000;
-  await buy(s.api, 'a@x.com', 100, 'p1');
+  await buy(s.api, 'a@x.com', 100, 'p1', { currency: 'INR', paid_minor: 7000 }); // INR credits: an INR order is paid only from INR credits (0.5.0 fix round 1)
   s.clock.t = DAY0 + DAY - 10 * MIN; // ten minutes before midnight UTC
   const r = await s.api.post('/v1/spend/reserve', { email: 'a@x.com', order_ref: 'h1', amount_minor: 210000, currency: 'INR' }); // Rs 2100 = 3000 credits
   assert.ok(r.body.cash_due_minor > 0);

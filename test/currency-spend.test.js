@@ -93,3 +93,18 @@ test('CS6: a returned INR order comes back as INR credits (365-day end kept)', a
   assert.ok(back.body.returned_lots[0].expires_at >= s.clock.t + 364 * 86400000);
   assert.equal((await bal(s.api, 'a@x.com')).by_currency.USD ?? 0, 0);
 });
+
+test('CS7: a bonus lot (no currency, never paid) is not tied to a currency: it helps pay USD and INR orders; shown under none', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { bonus_needs_paid: false });
+  await buy(s.api, 'a@x.com', 1, 'pay-usd-cs7');
+  await s.api.post('/v1/spend/reserve', { email: 'a@x.com', order_ref: 'drain7', amount_minor: 1, currency: 'USD' });
+  const acc = await s.db.first("SELECT id FROM account WHERE email_norm = 'a@x.com'");
+  await s.db.run("INSERT INTO lot (id, tenant_id, account_id, bucket, original, remaining, created_at, expires_at, eligible_at, source, source_ref, origin, currency) VALUES ('lot-bonus-cs7','demo',?,'bonus',400,400,?,NULL,0,'manual','g7',NULL,NULL)", acc.id, s.clock.t);
+  assert.equal((await bal(s.api, 'a@x.com')).by_currency.none, 400);
+  const u = await reserve(s, 'o-usd-7', 400, 'USD');
+  assert.ok(u.body.credit_applied > 0, JSON.stringify(u.body));
+  await s.api.post('/v1/spend/release', { hold_id: u.body.hold_id });
+  const i = await reserve(s, 'o-inr-7', 30000, 'INR');
+  assert.ok(i.body.credit_applied > 0, JSON.stringify(i.body));
+});
