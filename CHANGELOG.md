@@ -6,7 +6,8 @@ Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (Indi
 - `GET /v1/game_pay/quote` reads `currency` (INR or USD, else 400 `bad_currency`); `to_buy` is priced in that currency.
 - Credits keep the currency they were paid in: a returned (reinstated) lot and its ledger entry carry the source lot's currency; `returned_lots[].currency` in the refund answer.
 - `GET /v1/balance` adds `by_currency` (credits per paid currency; unpaid credits under `none`).
-- No migration (lot.currency and entry.currency already exist). Tests: `test/currency.test.js` (C1-C4).
+- Pay links keep the host's currency (BOSS ruling 6 Dec 2026): `POST /v1/game_pay/link` takes `currency` (INR/USD, else 400), stored on the link; `GET /v1/game_pay/link` uses it when no `currency` is asked. Migration 0007_paylink_currency.sql (one nullable column); lot.currency and entry.currency already existed.
+- Tests: `test/currency.test.js` (C1-C5).
 
 ## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; not deployed)
 Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".

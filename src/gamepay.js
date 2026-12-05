@@ -313,9 +313,11 @@ export async function createLink(ctx, b) {
   }
   const s = await getSettings(ctx);
   await ctx.db.run("UPDATE game_pay_link SET status = 'revoked' WHERE tenant_id = ? AND game_ref = ? AND status = 'active'", ctx.tenantId, gameRef); // one live link per game
+  const linkCur = b.currency ?? null; // the host's INR / USD choice travels with the link
+  if (linkCur !== null && linkCur !== 'INR' && linkCur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const expires = ctx.now() + s.paylink_hours * HOUR;
-  await ctx.db.run('INSERT INTO game_pay_link (token_hash, tenant_id, game_ref, status, expires_at, created_at) VALUES (?,?,?,?,?,?)', await hashToken(token), ctx.tenantId, gameRef, 'active', expires, ctx.now());
+  await ctx.db.run('INSERT INTO game_pay_link (token_hash, tenant_id, game_ref, status, expires_at, created_at, currency) VALUES (?,?,?,?,?,?,?)', await hashToken(token), ctx.tenantId, gameRef, 'active', expires, ctx.now(), linkCur);
   return { order_ref: gameRef, token, expires_at: expires };
 }
 
@@ -325,7 +327,7 @@ export async function linkInfo(ctx, q) {
   const g = await loadGame(ctx, l.game_ref);
   if (g.status === 'paid') return { status: 'paid', order_ref: g.game_ref, product: g.product, item: g.item };
   const s = await getSettings(ctx);
-  const cur = q.get('currency') ?? s.base_currency;
+  const cur = q.get('currency') ?? l.currency ?? s.base_currency;
   if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const acc = await accountOf(ctx, g.account_id);
   const cat = await catalogueItem(ctx, g.product, g.item);

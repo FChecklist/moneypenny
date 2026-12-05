@@ -55,3 +55,19 @@ test('C4: the balance shows the paid currency; returned credits come back in tha
   assert.equal(e.currency, 'USD');
   assert.equal((await bal(s.api, 'a@x.com')).by_currency.USD, 1000);
 });
+
+test('C5: a pay link keeps the host\'s currency; the payee sees the table figure in it; anything else is refused', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { inr_packs: INR_PACKS });
+  const cat = (await s.db.first('SELECT product, item, credits FROM catalogue_item WHERE active = 1 ORDER BY credits LIMIT 1'));
+  assert.ok(cat, 'a catalogue item');
+  const mk = (ref, currency) => s.api.post('/v1/game_pay/link', { order_ref: ref, product: cat.product, item: cat.item, email: 'org@x.com', ...(currency ? { currency } : {}) });
+  const l = await mk('G-USD-1', 'USD');
+  assert.equal(l.status, 200, JSON.stringify(l.body));
+  const info = await s.api.get(`/v1/game_pay/link?token=${l.body.token}`);
+  assert.equal(info.body.currency, 'USD');
+  assert.equal(info.body.amount_minor, USD_PACKS[Object.keys(USD_PACKS).map(Number).find((c) => c >= cat.credits)]);
+  const l2 = await mk('G-DEF-1');
+  assert.equal((await s.api.get(`/v1/game_pay/link?token=${l2.body.token}`)).body.currency, 'INR');
+  assert.equal((await mk('G-EUR-1', 'EUR')).status, 400);
+});
