@@ -1,5 +1,5 @@
 // Spending: reserve -> capture / release, refunds, chargeback.
-import { ApiError, DAY, MIN, newId, int, str, ref } from './util.js';
+import { ApiError, DAY, MIN, newId, int, str, ref, endOfIstDayAfter } from './util.js';
 import { getSettings, creditsFromMinor, minorFromCredits } from './settings.js';
 import { findAccount, addPaid } from './accounts.js';
 import { post } from './ledger.js';
@@ -285,8 +285,10 @@ async function refundOrder(ctx, b) {
     }
     const keep = await withholdDebt(ctx, p.lot_id, give, h.id, h.account_id, p.bucket);
     if (keep < 1) continue;
+    // Owner ruling 5 Dec 2026: returned credits are valid to the end (India time) of day returned_expiry_days
+    // counted from the day of the return (the cancellation). Never shorter than the lot they came from; no end stays no end.
     let expires = p.expires_at;
-    if (expires != null) expires = Math.max(expires, now + s.reinstate_min_days * DAY);
+    if (expires != null) expires = Math.max(expires, endOfIstDayAfter(now, s.returned_expiry_days));
     const id = newId('lot');
     await ctx.db.run(
       "INSERT INTO lot (id, tenant_id, account_id, bucket, original, remaining, created_at, expires_at, eligible_at, source, source_ref, origin) VALUES (?,?,?,?,?,?,?,?,?,'reinstate',?,?)",

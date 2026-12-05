@@ -7,3 +7,7 @@
 - A stub rate (source `stub`) never prices INR orders: 503 `rate_source_not_configured`. Only for tests: `allowStubRate`.
 - Nothing in the Worker calls `refreshRates` yet (no cron/scheduled handler exists). Rates must be fed by `node scripts/fx.js refresh` or a scheduled job added later; until then INR stays refused in production.
 - Tests use fake fetch functions only (`test/fx-sources.test.js`); never the network.
+
+## Returned credits (5 Dec 2026, v0.4.2)
+- `refundOrder` (src/spend.js) sets a returned lot's end to `max(old end, endOfIstDayAfter(now, returned_expiry_days))`; `endOfIstDayAfter` (src/util.js) = 23:59:59.999 IST on the IST date of `now` plus N days. A lot with no end (null) stays null. Tests: `test/returned-expiry.test.js` (RX1-RX5).
+- "Complete payment" = the hold is captured: capture refuses a hold whose cash part is not covered by a noted payment (422 `underpaid` / 402 `payment_not_verified`), so an unpaid or partly paid order can never be returned.

@@ -38,3 +38,13 @@ Open risks that need a person, not code: the CA questions in section 7 of the as
 - Conversion calculates in INR by default, needs a person's approval, and TDS is rounded up.
 
 - FX: no approval gate on rate jumps (owner ruling holds). Only a technical sanity check: the rupee rate must be ₹10 to ₹500 per US$ and within 50% of the last good rate, otherwise the feed is treated as bad, the last good rate is kept and an alert is raised. A person can fix a bad day with `node scripts/fx.js override <code> <rate> "reason"` (for the rupee: code "INR", rate 70.5) (history is kept).
+
+## Owner ruling 5 Dec 2026: returned credits (0.4.2)
+
+Quoted: "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
+
+- A cancelled game's credits come back through `POST /v1/refund` `type:"order"` (the console calls it right after it sees the cancel, so the day of the return is the cancellation date).
+- They are valid to 23:59:59.999 India time (IST, UTC+5:30) on day 365 counted from that date. Setting `returned_expiry_days` (365). It replaces `reinstate_min_days` (30), which is no longer read.
+- A returned lot is never made shorter: if the credits it came from would have lasted longer, the later end is kept; a lot with no end keeps no end.
+- Only a completed order (hold captured, cash part fully paid) gets anything back. Not captured, or cash only partly paid: 409 `hold_not_captured`, nothing returned.
+- Open for the owner: bought, bonus and commission lots still end at the exact moment `*_expiry_days` after they were made (for example a purchase at 10:00 IST ends at 10:00 IST a year later), not at the end of the day. Not changed here.

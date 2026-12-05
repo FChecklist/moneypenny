@@ -1,11 +1,21 @@
 # Changelog
 
+## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; not deployed)
+Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
+- `POST /v1/refund` `type:"order"`: credits given back for a cancelled, fully paid order are now valid to 23:59:59.999 IST (UTC+5:30) on day 365 counted from the India-time date of the return (the cancellation date). Was: the old end, or at least 30 days from the return. A returned lot is never made shorter than the lot it came from (the later end wins; no end stays no end).
+- New setting `returned_expiry_days` (365, 1 to 3650). `reinstate_min_days` is no longer read (kept in the schema, marked superseded, so a tenant that stored it is not refused).
+- Unchanged and now tested: an order whose hold was not captured (never captured, or cash part only partly paid) gets 409 `hold_not_captured` and nothing back; a second return gets 409 `nothing_to_return`; a replay with the same Idempotency-Key gives the first answer.
+- Contract: `/v1/refund` description and the `hold_not_captured` error code (regenerated `contract/v1/openapi.json`). RULES.md, API.md, OWNER-DECISIONS.md, KNOWLEDGE.md, GO-LIVE-PAID-PATH.md section 9.
+- No migration. Bought, bonus and commission lot ends are not changed (they still end at the exact moment, not the end of the day; open for the owner).
+- Tests: 7 new (`test/returned-expiry.test.js`, RX1 x3, RX2-RX5).
+- Fixed: the 0.4.1 release record (f5b33ea) wrote "Rs 1", which failed the rupee guard RS3; now the rupee sign. Whole suite 405 on node and on the Durable Object adapter.
+
 ## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026)
 Release record (added 5 Dec 2026):
 - Audits: OnePlus mnp2-A PASS and mnp2-B PASS on 7936165 (earlier round: mnp-A FAIL, mnp-B PASS on fac93b8; invoice engine mnpinv-A/B FAIL on e14a87c, fixed in 1a1cec7). Reports kept in ops-register audit-reports/2026-12-05/.
 - Deployed dark 5 Dec (go-live steps 1-5): Worker version a635e129 with the Hub off-switch (511142a); rollback 8893855d.
 - Rail on 5 Dec about 09:00 IST (steps 6-8): IT Services call-back purchase key mk_ef5c5a1fbb9743bdbe; IT Services redeployed as f692dde1 (rollback 681d0fae); site key set; ITS_BASE_URL and ITS_SITE in ead9d52; Worker version aacd1fab (rollback a635e129). /health: rail ok true.
-- Still to do: step 9 (scheduler) and step 10 (owner Rs 1 test); the console switches to paying through Moneypenny only after that.
+- Still to do: step 9 (scheduler) and step 10 (owner ₹1 test); the console switches to paying through Moneypenny only after that.
 
 - Every amount a payer or the owner can read now uses the rupee sign with Indian grouping (`₹2,39,900`), never a letter abbreviation before a number: the game pay quote and pay link (`amount_text`), the quote's `display_text`, the settings table, the docs, STATE, README and the contract. One formatter, `fmtInr` in `src/settings.js`, needs no locale data. A test (`test/rupee.test.js`) reads every shipped file and fails if the old text comes back.
 - The owner's ₹1 test now works as documented: a new setting `inr_test_pack` (null by default) takes exactly one pack priced exactly 100 paise, for example `{"100":100}`. It sits next to the real list only while set, a real pack of the same size wins, and `inr_packs` still refuses a price below 40 paise a credit. The real price table is not changed. `scripts/call.js` and `docs/GO-LIVE-PAID-PATH.md` section 7 use it, with the matching `CREDIT_PACKS` `{"100":100}` on IT Services.

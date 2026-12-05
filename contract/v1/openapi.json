@@ -1719,7 +1719,7 @@
       "post": {
         "operationId": "refund",
         "summary": "Return credits, note a money refund, or reverse a payment",
-        "description": "type order (product key) returns credits to where they came from. type purchase and chargeback need the payment key.",
+        "description": "type order (product key) returns credits to where they came from, only for a completed (captured, fully paid) order; returned credits are valid to 23:59:59 India time on day returned_expiry_days (365) from the day of the return, or longer if the lot they came from lasted longer. type purchase and chargeback need the payment key.",
         "x-rw": "write",
         "x-money": true,
         "x-permission-level": "spend",
@@ -1736,6 +1736,7 @@
         "x-error-codes": [
           "bad_signature",
           "credits_already_used",
+          "hold_not_captured",
           "idempotency_conflict",
           "idempotency_key_required",
           "more_than_spent",
