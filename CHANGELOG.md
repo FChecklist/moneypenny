@@ -8,6 +8,11 @@ Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credit
 - Contract: `/v1/refund` description and the `hold_not_captured` error code (regenerated `contract/v1/openapi.json`). RULES.md, API.md, OWNER-DECISIONS.md, KNOWLEDGE.md, GO-LIVE-PAID-PATH.md section 9.
 - No migration. Bought, bonus and commission lot ends are not changed (they still end at the exact moment, not the end of the day; open for the owner).
 - Tests: 7 new (`test/returned-expiry.test.js`, RX1 x3, RX2-RX5).
+Fix round 1 (audits 0.4.2-A PASS, 0.4.2-B FAIL on 2df3c7b):
+- H1: `wrangler.toml` now says `workers_dev = true` (was false). The console and IT Services call the live workers.dev address (the custom domain answers server calls with a 403); a `wrangler deploy` with false would have switched that address off, and a version rollback does not switch it back. Guard test `test/wrangler-config.test.js` (WR1, WR2). Deploy steps rewritten (docs/GO-LIVE-PAID-PATH.md section 10).
+- L1: the `/v1/refund` order answer adds `expires_at` (earliest end among the lots given back, inclusive; null if none ends) and `returned_lots` (`lot_id, bucket, credits, expires_at`), so the console can store the per-game valid-until date. New contract example `refund_order`; contract test checks it.
+- A-L1: a lot is now usable through its `expires_at` millisecond (inclusive) everywhere: reads use `expires_at >= now`, the sweep ends lots with `expires_at < now`. So returned credits really are usable at 23:59:59.999 IST. Test RX6. (Bought, bonus and commission lots move by the same 1 ms.)
+- Stale docs fixed: OWNER-DECISIONS (30-day line), README (30-day line), STATE (0.4.1 live, 0.4.2 line), the 0.4.1 release record (steps 9 and 10 done 5 Dec, ₹1 test PASS).
 - Fixed: the 0.4.1 release record (f5b33ea) wrote the letters-before-a-number form for the ₹1 test, which failed the rupee guard RS3; now the rupee sign. Whole suite 405 on node and on the Durable Object adapter.
 
 ## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026)
@@ -15,7 +20,7 @@ Release record (added 5 Dec 2026):
 - Audits: OnePlus mnp2-A PASS and mnp2-B PASS on 7936165 (earlier round: mnp-A FAIL, mnp-B PASS on fac93b8; invoice engine mnpinv-A/B FAIL on e14a87c, fixed in 1a1cec7). Reports kept in ops-register audit-reports/2026-12-05/.
 - Deployed dark 5 Dec (go-live steps 1-5): Worker version a635e129 with the Hub off-switch (511142a); rollback 8893855d.
 - Rail on 5 Dec about 09:00 IST (steps 6-8): IT Services call-back purchase key mk_ef5c5a1fbb9743bdbe; IT Services redeployed as f692dde1 (rollback 681d0fae); site key set; ITS_BASE_URL and ITS_SITE in ead9d52; Worker version aacd1fab (rollback a635e129). /health: rail ok true.
-- Still to do: step 9 (scheduler) and step 10 (owner ₹1 test); the console switches to paying through Moneypenny only after that.
+- Steps 9 (scheduler) and 10 (owner ₹1 test) done 5 Dec 2026; the ₹1 test PASS about 10:00 IST (ops-register NOW.md, dossier moneypenny-credits.md). The workers.dev address was switched on outside the repo the same day.
 
 - Every amount a payer or the owner can read now uses the rupee sign with Indian grouping (`₹2,39,900`), never a letter abbreviation before a number: the game pay quote and pay link (`amount_text`), the quote's `display_text`, the settings table, the docs, STATE, README and the contract. One formatter, `fmtInr` in `src/settings.js`, needs no locale data. A test (`test/rupee.test.js`) reads every shipped file and fails if the old text comes back.
 - The owner's ₹1 test now works as documented: a new setting `inr_test_pack` (null by default) takes exactly one pack priced exactly 100 paise, for example `{"100":100}`. It sits next to the real list only while set, a real pack of the same size wins, and `inr_packs` still refuses a price below 40 paise a credit. The real price table is not changed. `scripts/call.js` and `docs/GO-LIVE-PAID-PATH.md` section 7 use it, with the matching `CREDIT_PACKS` `{"100":100}` on IT Services.

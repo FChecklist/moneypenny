@@ -24,6 +24,11 @@ test('answers carry every field the contract shows', async () => {
   const ok = await s.api.post('/v1/spend/reserve_item', { email: 'person@example.com', product: 'demo_product', item: 'sample_item', order_ref: 'ord-2' });
   has(ok.body, ex.reserve_item.response_ok);
   has((await s.api.post('/v1/spend/capture', { hold_id: ok.body.hold_id })).body, ex.capture.response);
+  const back = (await s.api.post('/v1/refund', { type: 'order', hold_id: ok.body.hold_id })).body;
+  has(back, ex.refund_order.response);
+  assert.ok(back.returned_lots.length > 0);
+  has(back.returned_lots[0], ex.refund_order.response.returned_lots[0]);
+  assert.equal(typeof back.expires_at, 'number');
   const o = await s.api.post('/v1/buy_credits', { email: 'person@example.com', credits: 2000, currency: 'USD', order_ref: 'buy-1' });
   const { rate_attribution: _ra, ...orderShape } = ex.buy_credits.response; // attribution only with a real rate source
   has(o.body, orderShape);

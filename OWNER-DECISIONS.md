@@ -28,7 +28,7 @@ Added 17 Nov (gate and rates), all settings:
 
 Other numbers I had to pick (please confirm or change):
 - INR rate: 7,000 paise per US$1 (₹70). The real rate is unknown. (`inr_paise_per_usd`)
-- Bought credit lasts 365 days; bonus 365 days; commission never ends; returned credits last at least 30 days.
+- Bought credit lasts 365 days; bonus 365 days; commission never ends; returned credits last to 23:59:59.999 IST on day 365 from the day they are given back (owner ruling 5 Dec 2026, below; was "at least 30 days").
 - Hold: 15 minutes, plus 5 minutes of grace for a late payment.
 - Smallest cash left to pay after credits: ₹1 (100 paise). USD: none.
 - Demo welcome rules: account 100, first game created 200, first game paid 200, first game completed 200 (700 in all, under the 800 cap).

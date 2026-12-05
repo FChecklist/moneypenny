@@ -51,7 +51,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   const convertible = s.conversion_enabled && s.tds_rate_bps != null && s.fx_state !== 'stale';
   if (acc) {
     const lots = await ctx.db.all(
-      'SELECT bucket, remaining, expires_at, eligible_at, created_at FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?)',
+      'SELECT bucket, remaining, expires_at, eligible_at, created_at FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?)',
       ctx.tenantId, acc.id, now,
     );
     let balance = 0, settling = 0, convert = 0, next = null;
@@ -94,7 +94,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
 /** Zeroes every lot past its end date and writes the matching ledger entry. */
 export async function expireLots(ctx) {
   const now = ctx.now();
-  const lots = await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND remaining > 0 AND expires_at IS NOT NULL AND expires_at <= ?', ctx.tenantId, now);
+  const lots = await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND remaining > 0 AND expires_at IS NOT NULL AND expires_at < ?', ctx.tenantId, now);
   let total = 0;
   for (const l of lots) {
     const r = await ctx.db.run('UPDATE lot SET remaining = 0 WHERE id = ? AND remaining = ?', l.id, l.remaining);
@@ -171,7 +171,7 @@ export async function creditPurchase(ctx, b, { lock = null, fixedPrice = false, 
   if (noted && noted.payer_canon !== canonEmail(emailOrThrow(payer ?? b.email))) throw new ApiError(409, 'payment_conflict', 'That payment was made by someone else.');
   const acc = await ensureAccount(ctx, b.email);
   await claimPaymentRef(ctx, payRef, 'purchase');
-  const opening = (await ctx.db.first('SELECT COALESCE(SUM(remaining),0) n FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?)', ctx.tenantId, acc.id, ctx.now())).n;
+  const opening = (await ctx.db.first('SELECT COALESCE(SUM(remaining),0) n FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?)', ctx.tenantId, acc.id, ctx.now())).n;
   const lotId = await createLot(ctx, { accountId: acc.id, bucket: 'bought', amount, source: 'purchase', sourceRef: payRef, origin: payRef, expiresAt: expiryFor(s, 'bought', ctx.now()), paidMinor, currency, kind: 'purchase', extRef: payRef, ...(lock || {}) });
   await addPaid(ctx, acc.id, amount);
   await emit(ctx, 'credit.added', { account_id: acc.id, bucket: 'bought', amount, ref: payRef, lot_id: lotId });

@@ -38,7 +38,7 @@ export async function convertRequest(ctx, b) {
   if (credits < s.conversion_min_credits) throw new ApiError(422, 'below_minimum', `The smallest request is ${s.conversion_min_credits} credits.`);
   const now = ctx.now();
   const lots = await ctx.db.all(
-    "SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND bucket = 'commission' AND remaining > 0 AND eligible_at <= ? AND created_at + ? <= ? AND (expires_at IS NULL OR expires_at > ?) ORDER BY created_at",
+    "SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND bucket = 'commission' AND remaining > 0 AND eligible_at <= ? AND created_at + ? <= ? AND (expires_at IS NULL OR expires_at >= ?) ORDER BY created_at",
     ctx.tenantId, acc.id, now, s.conversion_hold_days * DAY, now, now,
   );
   const avail = lots.reduce((a, l) => a + l.remaining, 0);

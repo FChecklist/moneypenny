@@ -2,7 +2,11 @@
 name = "moneypenny"
 main = "src/worker.js"
 compatibility_date = "2026-11-01"
-workers_dev = false
+# workers_dev MUST stay true (fix round 1 of 0.4.2, 5 Dec 2026): the console (MNP_URL) and IT Services (MNP_BASE_URL)
+# call https://moneypenny.raajat-agarwal.workers.dev live, because the custom domain answers server calls with a
+# Cloudflare 403. With false, `wrangler deploy` switches that address OFF and cuts both off; a version rollback does not
+# switch it back on. test/wrangler-config.test.js fails if this says false.
+workers_dev = true
 
 [[routes]]
 pattern = "moneypenny.corporatetambola.com"

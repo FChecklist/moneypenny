@@ -7,7 +7,7 @@ import { ROUTES } from '../src/api.js';
 
 const root = new URL('../', import.meta.url);
 const examples = JSON.parse(readFileSync(new URL('contract/v1/examples.json', root), 'utf8'));
-const EX = { health: 'health', getBalance: 'balance', getQuote: 'quote', reserveItem: 'reserve_item', captureHold: 'capture', buyCredits: 'buy_credits', confirmPayment: 'rail_confirm', sendEvent: 'event_commission', aiAsk: 'ai_ask', aiApprovals: 'ai_approvals', adminDecideApproval: 'approve' };
+const EX = { health: 'health', getBalance: 'balance', getQuote: 'quote', reserveItem: 'reserve_item', captureHold: 'capture', refund: 'refund_order', buyCredits: 'buy_credits', confirmPayment: 'rail_confirm', sendEvent: 'event_commission', aiAsk: 'ai_ask', aiApprovals: 'ai_approvals', adminDecideApproval: 'approve' };
 const QUERY = {
   getBalance: [['email', true, 'The person\'s e-mail address.'], ['details', false, 'Send 1 to also get the split by pile (spend keys only).']],
   getQuote: [['credits', true, 'How many credits.'], ['currency', false, 'A display-only currency code such as EUR.']],

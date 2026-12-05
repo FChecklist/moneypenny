@@ -9,5 +9,7 @@
 - Tests use fake fetch functions only (`test/fx-sources.test.js`); never the network.
 
 ## Returned credits (5 Dec 2026, v0.4.2)
-- `refundOrder` (src/spend.js) sets a returned lot's end to `max(old end, endOfIstDayAfter(now, returned_expiry_days))`; `endOfIstDayAfter` (src/util.js) = 23:59:59.999 IST on the IST date of `now` plus N days. A lot with no end (null) stays null. Tests: `test/returned-expiry.test.js` (RX1-RX5).
+- `refundOrder` (src/spend.js) sets a returned lot's end to `max(old end, endOfIstDayAfter(now, returned_expiry_days))`; `endOfIstDayAfter` (src/util.js) = 23:59:59.999 IST on the IST date of `now` plus N days. A lot with no end (null) stays null. Tests: `test/returned-expiry.test.js` (RX1-RX6).
+- Lot ends are inclusive since 0.4.2: live while `expires_at >= now`, swept when `expires_at < now` (spend.js, wallet.js, convert.js, reconcile.js). So a returned lot is usable through 23:59:59.999 IST.
+- Moneypenny is called live on https://moneypenny.raajat-agarwal.workers.dev (the custom domain gives server calls a Cloudflare 403). `wrangler.toml` must keep `workers_dev = true`; `test/wrangler-config.test.js` guards it.
 - "Complete payment" = the hold is captured: capture refuses a hold whose cash part is not covered by a noted payment (422 `underpaid` / 402 `payment_not_verified`), so an unpaid or partly paid order can never be returned.

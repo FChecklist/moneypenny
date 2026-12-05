@@ -145,3 +145,15 @@ Not checked anywhere until the owner's test: the real Razorpay capture, the real
 4. `wrangler.toml` still has `MNP_STATUS_OPTIONAL = "1"`. Step 5 of section 5 removes it.
 5. No cron trigger is configured in `wrangler.toml` for Moneypenny. `scheduled()` only sends invoices. The order retry and the game sweep run through `POST /v1/admin/sweep` (step 9).
 6. Owner ruling 5 Dec 2026 (0.4.2): a cancelled, fully paid game gives its credits back as Moneypenny games credits valid to 23:59:59.999 IST on day 365 from the cancellation date (setting `returned_expiry_days`, 365). The console calls `POST /v1/refund` `{type:"order", hold_id}` with the product key right after it sees the cancel; an unpaid or partly paid order (hold not captured) gets 409 `hold_not_captured` and nothing. Bought credits still end at the exact millisecond 365 days after purchase, not at end of day: owner to decide if that should also move to end of day IST.
+
+## 10. Deploying a later version (from 0.4.2 on)
+
+The console (`MNP_URL`) and IT Services (`MNP_BASE_URL`) call Moneypenny on https://moneypenny.raajat-agarwal.workers.dev, because the custom domain answers server calls with a Cloudflare 403. That address must never be switched off. `wrangler.toml` says `workers_dev = true` and `test/wrangler-config.test.js` fails if it does not.
+
+1. Whole test suite, one file at a time: `node --test --test-concurrency=1 "test/*.test.js"` (and again with `MNP_DB=do`). All must pass.
+2. Write down the live version id (the rollback id): `npx wrangler@3 deployments list --name moneypenny` (the full id of the current 100% version).
+3. Upload without touching addresses or routes: `npx wrangler@3 versions upload` (from the repo folder; it uploads code and `[vars]` only, secrets stay). Note the new version id it prints.
+4. Send all traffic to it: `npx wrangler@3 versions deploy <new id>@100% --name moneypenny -y`.
+   (Plain `npx wrangler@3 deploy` is also safe only because `workers_dev = true`; prefer steps 3-4.)
+5. Check BOTH addresses: `GET https://moneypenny.raajat-agarwal.workers.dev/health` and `GET https://moneypenny.corporatetambola.com/health` (from a browser; a server call to the custom domain may get the 403): `ok:true`, `db:true`, `rail.ok:true`.
+6. Rollback: `npx wrangler@3 versions deploy <old id>@100% --name moneypenny -y`, then check the workers.dev `/health` again. No migration in 0.4.2, so the database needs nothing.

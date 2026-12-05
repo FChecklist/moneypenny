@@ -78,7 +78,7 @@ export async function reserve(ctx, b) {
 
   const now = ctx.now();
   const lots = await ctx.db.all(
-    'SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?) AND eligible_at <= ?',
+    'SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?) AND eligible_at <= ?',
     ctx.tenantId, acc.id, now, now,
   );
   const canUseBonus = !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits;
@@ -129,7 +129,7 @@ async function placeHold(ctx, s, acc, parts, h) {
 export async function usableCredits(ctx, s, acc, need) {
   const now = ctx.now();
   const lots = acc
-    ? await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?) AND eligible_at <= ?', ctx.tenantId, acc.id, now, now)
+    ? await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?) AND eligible_at <= ?', ctx.tenantId, acc.id, now, now)
     : [];
   const canUseBonus = acc ? !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits : false;
   const parts = allocate(lots, need, Math.floor((need * s.bonus_max_order_pct) / 100), canUseBonus);
@@ -271,6 +271,7 @@ async function refundOrder(ctx, b) {
   const parts = (await partsOf(ctx, h.id)).sort((a, c) => a.bucket.localeCompare(c.bucket));
   let todo = want;
   let returned = 0;
+  const lots = [];
   const now = ctx.now();
   for (const p of parts) {
     if (todo <= 0) break;
@@ -296,6 +297,7 @@ async function refundOrder(ctx, b) {
     );
     await post(ctx, { accountId: h.account_id, bucket: p.bucket, delta: keep, kind: 'reinstate', ref: h.id, lotId: id });
     returned += keep;
+    lots.push({ lot_id: id, bucket: p.bucket, credits: keep, expires_at: expires });
   }
   // the bonus unlock a cash-paid order earned goes back in proportion to what is returned
   if (h.cash_due_minor > 0 && h.payment_ref) {
@@ -305,7 +307,10 @@ async function refundOrder(ctx, b) {
   }
   await ctx.db.run('UPDATE hold SET refunded_credits = refunded_credits + ? WHERE id = ?', want, h.id);
   await emit(ctx, 'refund.credits_returned', { hold_id: h.id, account_id: h.account_id, credits: returned });
-  return { returned_credits: returned, money_due_minor: 0 };
+  // expires_at: the last moment (inclusive) every credit given back here can still be used = the earliest end among
+  // the lots written; null when nothing came back or none of them has an end.
+  const ends = lots.map((l) => l.expires_at).filter((e) => e != null);
+  return { returned_credits: returned, money_due_minor: 0, expires_at: ends.length ? Math.min(...ends) : null, returned_lots: lots };
 }
 
 /** Credits that came from this payment may sit in a conversion: stop what can be stopped, flag the rest for a person. */
@@ -328,7 +333,7 @@ async function refundPurchase(ctx, b) {
     if (await ctx.db.first('SELECT 1 x FROM verified_payment WHERE tenant_id = ? AND ref = ?', ctx.tenantId, payRef)) return { ...(await chargeback(ctx, { payment_ref: payRef }, { freeze: false })), returned_credits: 0, money_due_minor: 0 };
     throw new ApiError(404, 'no_purchase', 'No such purchase.');
   }
-  if (lot.expires_at != null && lot.expires_at <= ctx.now()) throw new ApiError(409, 'purchase_expired', 'These credits have ended.');
+  if (lot.expires_at != null && lot.expires_at < ctx.now()) throw new ApiError(409, 'purchase_expired', 'These credits have ended.');
   const want = b.credits == null ? lot.remaining : int(b.credits, 'credits', { min: 1 });
   if (want < 1 || want > lot.remaining) throw new ApiError(409, 'credits_already_used', `Only ${lot.remaining} unspent credits can be refunded.`, { refundable_credits: lot.remaining });
   // Money per credit is what was paid; rounded down (never more than was paid), never more than is left to refund.

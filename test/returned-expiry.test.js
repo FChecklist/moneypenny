@@ -36,9 +36,12 @@ for (const [label, at, end] of [
     assert.equal(lots.length, 1);
     assert.equal(lots[0].expires_at, end);
     assert.equal((await bal(s.api, 'a@x.com')).next_expiry, end);
-    // still there one millisecond before the end, gone at the end of day 365
-    s.clock.t = end - 1;
-    assert.equal((await bal(s.api, 'a@x.com')).balance, 1000);
+    // the answer tells the console the per-game valid-until date
+    assert.equal(back.body.expires_at, end);
+    assert.equal(back.body.returned_lots.length, 1);
+    assert.equal(back.body.returned_lots[0].credits, 1000);
+    assert.equal(back.body.returned_lots[0].expires_at, end);
+    assert.equal(back.body.returned_lots[0].lot_id, (await s.db.first("SELECT id FROM lot WHERE source = 'reinstate'")).id);
     assert.deepEqual(await verifyBalances(s.ctx()), []);
   });
 }
@@ -111,5 +114,23 @@ test('RX5 a second return gets nothing_to_return; a replay with the same key giv
   assert.deepEqual(await reinstated(s), before);
   assert.equal(before[0].expires_at, istEnd(2027, 11, 20));
   assert.equal((await bal(s.api, 'a@x.com')).balance, 1000);
+  assert.deepEqual(await verifyBalances(s.ctx()), []);
+});
+
+test('RX6 a lot is usable through its last millisecond 23:59:59.999 IST and gone 1 ms later (inclusive end)', async () => {
+  const s = await setup();
+  const hold = await paidOrder(s);
+  s.clock.t = ist(2026, 11, 20, 10, 0);
+  await s.api.post('/v1/refund', { type: 'order', hold_id: hold });
+  const end = istEnd(2027, 11, 20);
+  s.clock.t = end;
+  assert.equal((await bal(s.api, 'a@x.com')).balance, 1000);
+  const r = await s.api.post('/v1/spend/reserve', { email: 'a@x.com', order_ref: 'last-ms', amount_minor: 400, currency: 'USD' });
+  assert.equal(r.body.credit_applied, 400);
+  assert.equal((await s.api.post('/v1/spend/release', { hold_id: r.body.hold_id })).body.status, 'released');
+  s.clock.t = end + 1;
+  assert.equal((await bal(s.api, 'a@x.com')).balance, 0);
+  const late = await s.api.post('/v1/spend/reserve', { email: 'a@x.com', order_ref: 'too-late', amount_minor: 400, currency: 'USD' });
+  assert.equal(late.body.credit_applied, 0);
   assert.deepEqual(await verifyBalances(s.ctx()), []);
 });

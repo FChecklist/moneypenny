@@ -1719,7 +1719,7 @@
       "post": {
         "operationId": "refund",
         "summary": "Return credits, note a money refund, or reverse a payment",
-        "description": "type order (product key) returns credits to where they came from, only for a completed (captured, fully paid) order; returned credits are valid to 23:59:59 India time on day returned_expiry_days (365) from the day of the return, or longer if the lot they came from lasted longer. type purchase and chargeback need the payment key.",
+        "description": "type order (product key) returns credits to where they came from, only for a completed (captured, fully paid) order; returned credits are valid to 23:59:59 India time on day returned_expiry_days (365) from the day of the return, or longer if the lot they came from lasted longer. The answer has expires_at (the last moment, inclusive, all of them can be used; null if none ends) and returned_lots (lot_id, bucket, credits, expires_at). type purchase and chargeback need the payment key.",
         "x-rw": "write",
         "x-money": true,
         "x-permission-level": "spend",
@@ -1761,7 +1761,25 @@
         ],
         "responses": {
           "200": {
-            "description": "Success. Every answer has ok:true."
+            "description": "Success. Every answer has ok:true.",
+            "content": {
+              "application/json": {
+                "example": {
+                  "ok": true,
+                  "returned_credits": 500,
+                  "money_due_minor": 0,
+                  "expires_at": 1826821799999,
+                  "returned_lots": [
+                    {
+                      "lot_id": "lot_...",
+                      "bucket": "bought",
+                      "credits": 500,
+                      "expires_at": 1826821799999
+                    }
+                  ]
+                }
+              }
+            }
           },
           "default": {
             "description": "Failure. ok:false and error.code is stable; see x-error-codes.",
@@ -1776,6 +1794,14 @@
                 }
               }
             }
+          }
+        },
+        "x-example-request": {
+          "method": "POST",
+          "path": "/v1/refund",
+          "body": {
+            "type": "order",
+            "hold_id": "hold_..."
           }
         }
       }

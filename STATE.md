@@ -126,7 +126,11 @@ Not tested live (needs keys, owner): authenticated routes, migration 0005 first 
 6. ₹1 live test payment (owner says done earlier; cite the record).
 7. Console flag `PAY_VIA_MONEYPENNY` to 1.
 
-## Paid path (4 Dec 2026, v0.4.1, NOT deployed, branch mnp-paid-path)
+## Returned credits (5 Dec 2026, v0.4.2, NOT deployed, branch mnp-returned-credit-365)
+Owner ruling 5 Dec 2026: a cancelled, fully paid order's credits come back valid to 23:59:59.999 IST on day 365 from the return (`returned_expiry_days`). A lot is now usable through its end moment (inclusive) everywhere. `/v1/refund` answers `expires_at` and `returned_lots`. `wrangler.toml` `workers_dev = true` (the console and IT Services use the workers.dev address). Audits round 1: A PASS, B FAIL (H1 workers_dev); fix round 1 done, re-audit needed before deploy.
+
+## Paid path (4 Dec 2026, v0.4.1, LIVE since 5 Dec 2026, branch mnp-paid-path)
+LIVE: deployed dark 5 Dec (version a635e129), rail on about 09:00 IST (Worker version aacd1fab from ead9d52, rollback a635e129); go-live steps 6-10 done 5 Dec, the owner's ₹1 test PASS about 10:00 IST. The workers.dev address was switched on outside the repo the same day (now recorded in wrangler.toml by 0.4.2).
 Branch `game-pay-chain` (IT Services rail, per-game pay chain, migration `0005_game_pay.sql`) merged into the invoice-engine line (0.3.1). Contract made to match the live IT Services 0.2.2; `/health` `rail.ok` is true only when the rail is configured, IT Services answers and the site key is accepted. Go-live steps, secret names, deploy order, rollback and the ₹1 test: `docs/GO-LIVE-PAID-PATH.md`. Conflict choices and the break-and-restore evidence: `../REPORT.md`.
 Needs two independent PASS audits on the exact code before any deploy (this work goes to audit together with 0.3.1). Owner-only steps remain as listed in the go-live document (site key, purchase key, secrets, `inr_packs`, scheduler, ₹1 test).
 Fix round 2 (0.4.1): rupee sign with Indian grouping on every amount text (test `test/rupee.test.js` fails if the old text returns); the ₹1 test uses the owner-set `inr_test_pack` (`{"100":100}`, null by default, real list untouched); guards added for the health ping and the invoice lookup on a second confirmation. Still not deployed; needs two fresh PASS audits.
