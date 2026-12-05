@@ -8,7 +8,7 @@ Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credit
 - Contract: `/v1/refund` description and the `hold_not_captured` error code (regenerated `contract/v1/openapi.json`). RULES.md, API.md, OWNER-DECISIONS.md, KNOWLEDGE.md, GO-LIVE-PAID-PATH.md section 9.
 - No migration. Bought, bonus and commission lot ends are not changed (they still end at the exact moment, not the end of the day; open for the owner).
 - Tests: 7 new (`test/returned-expiry.test.js`, RX1 x3, RX2-RX5).
-- Fixed: the 0.4.1 release record (f5b33ea) wrote "Rs 1", which failed the rupee guard RS3; now the rupee sign. Whole suite 405 on node and on the Durable Object adapter.
+- Fixed: the 0.4.1 release record (f5b33ea) wrote the letters-before-a-number form for the ₹1 test, which failed the rupee guard RS3; now the rupee sign. Whole suite 405 on node and on the Durable Object adapter.
 
 ## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026)
 Release record (added 5 Dec 2026):
