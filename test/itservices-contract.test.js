@@ -113,6 +113,21 @@ test('IC6: a US$ pack order goes to IT Services in cents with currency USD and i
   assert.equal((await start(bad.s, { currency: 'USD' })).body.order.status, 'failed');
 });
 
+test('IC6b: if IT Services echoes another amount or currency than asked, the order fails and is never shown to a payer', async () => {
+  for (const mut of [{ amount_minor: 3500 }, { currency: 'INR' }]) {
+    const { s, its } = await world();
+    const real = its.fetch;
+    s.app.rail = itServicesRail({ baseUrl: BASE, site: MNP_HOST, siteKey: its.siteKey, now: () => s.clock.t, fetchImpl: async (u, i) => {
+      const r = await real(u, i);
+      if (!String(u).endsWith('/credit-order')) return r;
+      return new Response(JSON.stringify({ ...(await r.json()), ...mut }), { status: 200, headers: { 'content-type': 'application/json' } });
+    } });
+    const r = await start(s, { currency: 'USD', order_ref: 'M1' });
+    assert.equal(r.body.order.status, 'failed', JSON.stringify(mut));
+    assert.equal(r.body.order.payframe, undefined);
+  }
+});
+
 test('IC7: IT Services down or not configured over there: the order waits and is retried (not lost); a later run completes it', async () => {
   const { s, its } = await world();
   its.down = true;
