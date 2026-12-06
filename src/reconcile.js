@@ -7,7 +7,7 @@ export async function reconcile(ctx) {
   const now = ctx.now();
   const out = { tenant_id: ctx.tenantId, outstanding: zero(), held_in_orders: zero(), expired_not_yet_swept: zero(), in_conversion: 0, conversions: {} };
   for (const r of await ctx.db.all('SELECT bucket, remaining, expires_at FROM lot WHERE tenant_id = ? AND remaining > 0', ctx.tenantId)) {
-    if (r.expires_at != null && r.expires_at <= now) out.expired_not_yet_swept[r.bucket] += r.remaining;
+    if (r.expires_at != null && r.expires_at < now) out.expired_not_yet_swept[r.bucket] += r.remaining;
     else out.outstanding[r.bucket] += r.remaining;
   }
   for (const r of await ctx.db.all("SELECT p.bucket, SUM(p.amount) c FROM hold h JOIN hold_part p ON p.hold_id = h.id WHERE h.tenant_id = ? AND h.status = 'held' GROUP BY p.bucket", ctx.tenantId)) out.held_in_orders[r.bucket] = r.c;

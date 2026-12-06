@@ -2,6 +2,10 @@
 export const DAY = 86400000;
 export const MIN = 60000;
 export const HOUR = 3600000;
+/** India time is UTC+5:30 all year (no daylight saving). */
+export const IST_OFFSET = 330 * 60000;
+/** 23:59:59.999 India time on the day `days` days after the India-time date of `t` (epoch ms). */
+export const endOfIstDayAfter = (t, days) => (Math.floor((t + IST_OFFSET) / DAY) + days + 1) * DAY - IST_OFFSET - 1;
 const enc = new TextEncoder();
 
 export class ApiError extends Error {

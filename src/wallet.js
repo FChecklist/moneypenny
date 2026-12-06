@@ -6,6 +6,7 @@ import { ensureAccount, findAccount, addPaid, emailOrThrow } from './accounts.js
 import { post } from './ledger.js';
 import { emit } from './outbox.js';
 import { audit } from './audit.js';
+import { issueInvoice, cleanMeta, mergeMeta } from './invoice/engine.js';
 
 // Event names that look like plain browsing never earn credit (rule creation checks the same test).
 const VISIT_TOKEN = /^(visit|view|login|logout|click|brows|scroll|impress|pageload|pageview|heartbeat|session|ping|load|pv)/;
@@ -46,16 +47,18 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   const acc = await findAccount(ctx, email);
   const now = ctx.now();
   let r = { balance: 0, can_convert: 0, settling: 0, next_expiry: null };
+  const byCurrency = {}; // credits per currency (INR, USD), as spending sees them: a paid lot with no currency (legacy) counts as INR; currency-free bonus under 'none'
   const buckets = { bought: 0, bonus: 0, commission: 0 };
   const convertible = s.conversion_enabled && s.tds_rate_bps != null && s.fx_state !== 'stale';
   if (acc) {
     const lots = await ctx.db.all(
-      'SELECT bucket, remaining, expires_at, eligible_at, created_at FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?)',
+      'SELECT bucket, remaining, expires_at, eligible_at, created_at, currency FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?)',
       ctx.tenantId, acc.id, now,
     );
     let balance = 0, settling = 0, convert = 0, next = null;
     for (const l of lots) {
       balance += l.remaining;
+      const k = l.currency ?? (l.bucket === 'bonus' ? 'none' : 'INR'); byCurrency[k] = (byCurrency[k] ?? 0) + l.remaining;
       buckets[l.bucket] += l.remaining;
       if (l.bucket === 'commission') {
         if (l.eligible_at > now) settling += l.remaining;
@@ -68,6 +71,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   }
   const out = {
     ...r,
+    by_currency: byCurrency,
     conversion_enabled: !!s.conversion_enabled,
     fx_stale: s.fx_state === 'stale',
     display: {
@@ -93,7 +97,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
 /** Zeroes every lot past its end date and writes the matching ledger entry. */
 export async function expireLots(ctx) {
   const now = ctx.now();
-  const lots = await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND remaining > 0 AND expires_at IS NOT NULL AND expires_at <= ?', ctx.tenantId, now);
+  const lots = await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND remaining > 0 AND expires_at IS NOT NULL AND expires_at < ?', ctx.tenantId, now);
   let total = 0;
   for (const l of lots) {
     const r = await ctx.db.run('UPDATE lot SET remaining = 0 WHERE id = ? AND remaining = ?', l.id, l.remaining);
@@ -154,7 +158,7 @@ export async function claimPaymentRef(ctx, refId, kind) {
 
 // ---------- credit in: purchase ----------
 /** Bought credits, only against a verified real payment (payment_ref is the IT Services / Razorpay payment id). */
-export async function creditPurchase(ctx, b, { lock = null, fixedPrice = false } = {}) {
+export async function creditPurchase(ctx, b, { lock = null, fixedPrice = false, payer = null } = {}) {
   let s = await getSettings(ctx);
   if (!lock && b.currency === 'INR' && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly.');
   if (lock) s = { ...s, credits_per_usd: lock.rateCpu, inr_paise_per_usd: lock.rateInr }; // an order keeps the rate it was made at
@@ -167,13 +171,16 @@ export async function creditPurchase(ctx, b, { lock = null, fixedPrice = false }
   // A paused account may still be credited: the money has already been taken, so the credits must exist.
   const noted = await ctx.db.first('SELECT payer_canon, paid_minor, currency FROM verified_payment WHERE tenant_id = ? AND ref = ?', ctx.tenantId, payRef);
   if (noted && (noted.currency !== currency || paidMinor > noted.paid_minor)) throw new ApiError(409, 'payment_conflict', 'That payment was noted with different figures.');
-  if (noted && noted.payer_canon !== canonEmail(emailOrThrow(b.email))) throw new ApiError(409, 'payment_conflict', 'That payment was made by someone else.');
+  if (noted && noted.payer_canon !== canonEmail(emailOrThrow(payer ?? b.email))) throw new ApiError(409, 'payment_conflict', 'That payment was made by someone else.');
   const acc = await ensureAccount(ctx, b.email);
   await claimPaymentRef(ctx, payRef, 'purchase');
+  const opening = (await ctx.db.first('SELECT COALESCE(SUM(remaining),0) n FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?)', ctx.tenantId, acc.id, ctx.now())).n;
   const lotId = await createLot(ctx, { accountId: acc.id, bucket: 'bought', amount, source: 'purchase', sourceRef: payRef, origin: payRef, expiresAt: expiryFor(s, 'bought', ctx.now()), paidMinor, currency, kind: 'purchase', extRef: payRef, ...(lock || {}) });
   await addPaid(ctx, acc.id, amount);
   await emit(ctx, 'credit.added', { account_id: acc.id, bucket: 'bought', amount, ref: payRef, lot_id: lotId });
-  return { lot_id: lotId, account_id: acc.id, credited: amount };
+  // The invoice of a verified payment, once (docs/INVOICE-SPEC.md). Made here because this is the one place a verified payment becomes credits.
+  const inv = await issueInvoice(ctx, { lotId, paymentRef: payRef, orderRef: b.order_ref ?? null, account: acc, currency, paidMinor, credits: amount, openingCredits: opening, meta: mergeMeta(cleanMeta({ ...b, rzp_payment_id: b.payment_ref }), cleanMeta(b.invoice)) });
+  return { lot_id: lotId, account_id: acc.id, credited: amount, ...(inv.number ? { invoice_id: inv.id, invoice_number: inv.number } : { invoice_pending: true }) };
 }
 
 // ---------- credit in: earning events ----------

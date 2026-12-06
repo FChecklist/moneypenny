@@ -111,6 +111,30 @@
       "cash_due_minor": 0
     }
   },
+  "refund_order": {
+    "request": {
+      "method": "POST",
+      "path": "/v1/refund",
+      "body": {
+        "type": "order",
+        "hold_id": "hold_..."
+      }
+    },
+    "response": {
+      "ok": true,
+      "returned_credits": 500,
+      "money_due_minor": 0,
+      "expires_at": 1826821799999,
+      "returned_lots": [
+        {
+          "lot_id": "lot_...",
+          "bucket": "bought",
+          "credits": 500,
+          "expires_at": 1826821799999
+        }
+      ]
+    }
+  },
   "buy_credits": {
     "request": {
       "method": "POST",

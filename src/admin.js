@@ -12,6 +12,8 @@ import { isVisitLike } from './wallet.js';
 import { reconcile } from './reconcile.js';
 import { processRail, expireOrders, railHealth, fxHealth } from './gate.js';
 import { expireApprovals } from './ai.js';
+import { productRow } from './invoice/products.js';
+import { settleOpen } from './gamepay.js';
 
 /** Owner/CLI use only (not an API route): makes a tenant with default settings and two keys. */
 export async function createTenant(ctx, { id, name }) {
@@ -55,7 +57,7 @@ function cleanRule(b, existing = null) {
   if (r.mode === 'capped') int(r.max_count, 'max_count', { min: 1, max: 1000 });
   if (r.lifetime_cap != null) int(r.lifetime_cap, 'lifetime_cap', { min: 1, max: 100000000 });
   if (r.expiry_days != null) int(r.expiry_days, 'expiry_days', { min: 0, max: 3650 });
-  // A free bonus that can repeat for ever is a hidden discount: a lifetime cap is compulsory.
+  // A bonus given at no charge that can repeat for ever is a hidden discount: a lifetime cap is compulsory.
   if (r.bucket === 'bonus' && r.mode === 'every' && r.lifetime_cap == null) throw new ApiError(422, 'cap_required', 'Unlimited-repeat bonus rules need a lifetime cap.');
   r.enabled = r.enabled === 0 || r.enabled === false ? 0 : 1;
   return r;
@@ -108,7 +110,8 @@ export async function freeze(ctx, b) {
 }
 
 export async function addWebhook(ctx, b) {
-  const w = await addEndpoint(ctx, str(b.url, 'url', { max: 300 }));
+  if (b.product != null && !productRow(b.product)) throw new ApiError(400, 'unknown_product', 'That product is not in the product table.');
+  const w = await addEndpoint(ctx, str(b.url, 'url', { max: 300 }), b.product != null ? productRow(b.product).key : null);
   let host = '?';
   try { host = new URL(b.url).hostname; } catch {}
   await audit(ctx, 'webhook.add', { id: w.id, host });
@@ -116,7 +119,7 @@ export async function addWebhook(ctx, b) {
 }
 
 export async function health(ctx) {
-  return { chain: await verifyChain(ctx), audit: await verifyAudit(ctx), balance_mismatches: await verifyBalances(ctx), rail: await railHealth(ctx), fx: await fxHealth(ctx), dead_letters: (await ctx.db.first("SELECT COUNT(*) n FROM rail_outbox WHERE tenant_id = ? AND status = 'dead'", ctx.tenantId)).n };
+  return { chain: await verifyChain(ctx), audit: await verifyAudit(ctx), balance_mismatches: await verifyBalances(ctx), rail: await railHealth(ctx), fx: await fxHealth(ctx), dead_letters: (await ctx.db.first("SELECT COUNT(*) n FROM rail_outbox WHERE tenant_id = ? AND status = 'dead'", ctx.tenantId)).n, invoices_waiting_for_product: (await ctx.db.first('SELECT COUNT(*) n FROM invoice_pending WHERE tenant_id = ?', ctx.tenantId)).n, invoice_deliveries_failed: (await ctx.db.first("SELECT COUNT(*) n FROM invoice_delivery WHERE tenant_id = ? AND status = 'failed'", ctx.tenantId)).n };
 }
 
 export async function sweep(ctx) {
@@ -125,9 +128,10 @@ export async function sweep(ctx) {
   const rail = await processRail(ctx, ctx.rail);
   const orders = await expireOrders(ctx);
   const approvals = await expireApprovals(ctx);
+  const game_pay = await settleOpen(ctx); // games whose credits arrived but which are not paid yet
   await ctx.db.run('DELETE FROM idempotency WHERE tenant_id = ? AND created_at < ?', ctx.tenantId, ctx.now() - 30 * 86400000);
-  await audit(ctx, 'sweep', { holds, lots, rail, orders, approvals });
-  return { holds, lots, rail, orders, approvals };
+  await audit(ctx, 'sweep', { holds, lots, rail, orders, approvals, game_pay });
+  return { holds, lots, rail, orders, approvals, game_pay };
 }
 
 export { reconcile };

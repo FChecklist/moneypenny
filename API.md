@@ -48,7 +48,7 @@ This service knows only tenants, accounts, credits, buckets, rules and holds. An
 | `POST /v1/spend/reserve` (api) | `email, order_ref, amount_minor, currency` | `hold_id`, `credit_applied`, `credit_value_minor`, `cash_due_minor`, `expires_at`. Nothing to use: `hold_id:null` and the full cash due. |
 | `POST /v1/spend/capture` (api) | `hold_id`; if cash is due also `payment_ref, cash_paid_minor` | `status:"captured"`. Later than the grace window: 410. A reversed (charged-back) payment behind the hold: 409 `payment_reversed`. |
 | `POST /v1/spend/release` (api) | `hold_id` | `status:"released"` (safe to repeat) |
-| `POST /v1/refund` | `type:"order", hold_id, credits?` (api key) returns credits to their piles. `type:"purchase", payment_ref, credits?` (purchase key) is a money-refund note for unspent bought credits. `type:"chargeback", payment_ref` (purchase key) removes everything that came from that payment, including held or returned credits (a credit purchase also pauses the account; a commission sale removes the commission only). | `returned_credits`, `money_due_minor` (this system pays nothing) |
+| `POST /v1/refund` | `type:"order", hold_id, credits?` (api key) returns credits to their piles, only for a completed order (captured, cash part fully paid; otherwise 409 `hold_not_captured`, nothing returned; a second call 409 `nothing_to_return`). Returned credits are valid to 23:59:59.999 India time on day `returned_expiry_days` (365) counted from the day of the return, or to their old end if that is later (owner ruling 5 Dec 2026). The order answer also has `expires_at` (the last moment, inclusive, every credit given back can be used: the earliest end among the returned lots; null if none ends or nothing came back) and `returned_lots` (`lot_id, bucket, credits, expires_at`). `type:"purchase", payment_ref, credits?` (purchase key) is a money-refund note for unspent bought credits. `type:"chargeback", payment_ref` (purchase key) removes everything that came from that payment, including held or returned credits (a credit purchase also pauses the account; a commission sale removes the commission only). | `returned_credits`, `money_due_minor` (this system pays nothing) |
 | `GET /v1/history?email=&limit=&before_seq=` (api) | | newest first. Each entry has `kind, delta, bucket, money_minor, currency, tds_minor, gst_minor, status, ext_ref` and the `rate_cpu` / `rate_inr` in force when it was written. |
 | `POST /v1/convert_request` (api) | `email, credits` | Records a request and its calculation (gross, TDS, net). 403 `conversion_off` unless switched on. **No payout is ever made here.** |
 
@@ -58,6 +58,17 @@ Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, releas
 `POST /v1/setup`, signed with the master secret instead of a key: headers `x-setup-ts` (milliseconds, within 5 minutes) and `x-setup-sig` = hex HMAC-SHA256(master secret, `mnp-setup
 <ts>
 <body>`). A signed call works once. Actions: `create_tenant {name}` (only while no tenant exists; the keys are shown once), `issue_key {scope, label, tenant_id?}`, `revoke_key {key_id}`, `set_rate {rate, reason}` (INR per US$1; refused if outside 10-500 or more than 50% from the current rate). The global off-switch also stops `create_tenant`, `issue_key` and `set_rate`; `revoke_key` always works. Use `node scripts/setup.js <url> '<json>'` with `MNP_MASTER_SECRET` set in the environment.
+
+## Invoice routes (v0.3.1+): see docs/INVOICE-API.md
+
+| Call | What |
+|---|---|
+| `GET /v1/invoices?product=&email=` (api, read, admin) | a product pulls its invoices (the key must be made for one product and sees only that product; an unbound non-admin key gets 403 `key_not_bound`; admin sees all) |
+| `GET /v1/invoices/:id` | one invoice with its credit statement |
+| `GET /v1/mpc_txn?hold_id=` or `?product=&email=` | Moneypenny credit transaction IDs |
+| `GET /inv/:id?e=<expiry>&s=<sig>` (no key) | signed, print-ready invoice page, link good for 30 days (`&f=text` for text); expired or altered = 404 |
+
+`buy_credits` takes `product`, `payer_name`, `customer_ref`, `item`; `reserve_item` takes `item_id`, `item_name`, `item_date`, `item_module`; `capture` answers `mpc_txn_id`; `rail/confirm` and `credit_purchase` answer `invoice_number`.
 
 ## Admin routes (admin key)
 
@@ -76,7 +87,8 @@ Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, releas
 | `POST /v1/admin/rail/process` | send due rail calls now |
 | `POST /v1/admin/freeze` | `{email, frozen:true or false}` |
 | `GET /v1/admin/approvals`, `POST /v1/admin/approvals/:id/approve` or `/reject` | people decide what an AI key asked for |
-| `POST /v1/admin/webhooks` | `{url}` (public https host; http only for localhost); the secret is shown once |
+| `POST /v1/admin/webhooks` | `{url, product?}` (public https host; http only for localhost); the secret is shown once. With `product` the address receives only that product's invoices. |
+| `GET /v1/admin/invoices/export`, `GET /v1/admin/invoices/pending`, `POST /v1/admin/invoices/issue`, `POST /v1/admin/invoices/deliver` | invoice engine admin: see docs/INVOICE-API.md |
 
 Tenants and keys are made by the owner's signed `POST /v1/setup` call or the local script; never by a product key.
 `npm run reconcile` prints the same liability view across every tenant (read-only).
@@ -113,4 +125,4 @@ machine-readable contract is `contract/v1/openapi.json`.
 ## Currency display
 
 Default name `Moneypenny`, label `moneypenny`, symbol `coin` (a built-in icon). Text is never a bare symbol:
-`150 Moneypenny = US$1.50 (about Rs X)`. A `terms_url` setting links the terms.
+`150 Moneypenny = US$1.50 (about ₹X)`. A `terms_url` setting links the terms.
