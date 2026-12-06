@@ -8,7 +8,7 @@ The public name is one setting (`product_name`). The code name is MNP.
 
 ## What it does, in plain words
 
-- **One balance, three piles underneath.** *Bought* (paid for with real money), *bonus* (free, small, capped), *commission* (earned from real paid sales). The piles never merge, so bought credit can never become cash.
+- **One balance, three piles underneath.** *Bought* (paid for with real money), *bonus* (given, not paid for; small, capped), *commission* (earned from real paid sales). The piles never merge, so bought credit can never become cash.
 - **Spending order:** bonus first, then commission, then bought.
 - **Bonus is gentle:** it pays at most half of one order, only after the person's first real paid purchase, and only up to a lifetime limit (about US$8).
 - **Holds:** when an order starts, credits are set aside for about 15 minutes. Payment done: *capture*. Payment fails: *release*.
@@ -18,7 +18,7 @@ The public name is one setting (`product_name`). The code name is MNP.
 - **Cash conversion is OFF.** A skeleton engine can calculate and record a request (hold, minimum, approval, TDS). Real money stays behind a payment-rail adapter; the only one shipped is a stub that moves nothing.
 - **Complete register:** each entry records its kind, the exchange rate at that moment, real-money value, TDS/GST fields, status and the outside payment id. `npm run reconcile` shows the credits still owed.
 - **The single gate.** Products price and spend only in credits and call only this service. A price list (catalogue) holds each item's price in credits; `reserve_item` takes the credits all-or-nothing (no cash part). To buy credits a product calls `buy_credits`; this service asks the payment rail (IT Services) for an order through an adapter, and credits arrive only when the rail confirms the payment. Rail calls wait in an outbox, retry with back-off, and become dead letters a person can requeue. `/health` shows db, rail, rates and queue counts. If the database cannot read lots, a recently seen balance is still served, marked `degraded`.
-- **Daily exchange rates.** An append-only `fx_rate` table (rate per US$, fixed for each UTC day, margin per tenant, no approval gate; only a missing, zero, negative or non-number rate is rejected, a rate outside INR 10-500 or moving more than 50% in a day is also refused, the last good rate is kept and an alert is raised; last-good fallback with a maximum age). An order keeps the rate it was made at. Payment is only in INR or USD; other currencies are display-only. No network is used here: the rate source is a stub (`npm run fx -- refresh`).
+- **Daily exchange rates.** An append-only `fx_rate` table (rate per US$, fixed for each UTC day, margin per tenant, no approval gate; only a missing, zero, negative or non-number rate is rejected, a rate outside ₹10 to ₹500 per US$ or moving more than 50% in a day is also refused, the last good rate is kept and an alert is raised; last-good fallback with a maximum age). An order keeps the rate it was made at. Payment is only in INR or USD; other currencies are display-only. No network is used here: the rate source is a stub (`npm run fx -- refresh`).
 - **Stands alone.** It knows only tenants, accounts, credits, buckets, rules and holds. Games and other products are just API clients; there is no end-user login or page.
 
 ## Try it (Node 22.5 or newer; one light process)
@@ -80,7 +80,7 @@ credits). Payment ids are compared without regard to letter case.
 **Known limits (found by audit 4, left for a later phase):** a rail call (up to 4 s) runs inside the one-at-a-time
 transaction in `buy_credits`, so a very slow rail slows everyone: move it after the commit with the outbox before real traffic.
 Nothing schedules the sweep, the daily rate refresh or the webhook sender yet (no cron, no real sender). The first-ever rate
-row is only checked against the technical band (INR 10 to 500), not against a previous rate. The webhook address check is
+row is only checked against the technical band (₹10 to ₹500 per US$), not against a previous rate. The webhook address check is
 name-based; the real sender must also check the resolved IP.
 Denied or failed AI calls (wrong key class, switched off, rolled back) leave only a nonce, not an audit entry. The wording rule is a deny-list plus an allow-list for the symbol; an owner-approved list of currency names would be stricter.
-More known design gaps (audit 7): credits returned from a refunded order get at least 30 days of life, and a rejected conversion returns a commission lot with no expiry; a chargeback for a payment nobody has noted yet returns 404 and records nothing; `rail/confirm` and `credit_purchase` do not check that a noted payer is the account being credited; and the rail `instruct` call also runs inside the transaction, so the real rail must be idempotent by `request_id` (same for `createOrder` by `order_id`).
+More known design gaps (audit 7): credits returned from a cancelled order now last to 23:59:59.999 IST on day 365 from the return (0.4.2, owner ruling 5 Dec 2026; was at least 30 days), and a rejected conversion returns a commission lot with no expiry; a chargeback for a payment nobody has noted yet returns 404 and records nothing; `rail/confirm` and `credit_purchase` do not check that a noted payer is the account being credited; and the rail `instruct` call also runs inside the transaction, so the real rail must be idempotent by `request_id` (same for `createOrder` by `order_id`).

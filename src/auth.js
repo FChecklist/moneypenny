@@ -7,10 +7,10 @@ import { audit } from './audit.js';
 export const keySecret = (master, keyId) => hmacHex(master, `mnp-key:${keyId}`);
 export const signString = (ts, nonce, method, pathQuery, bodyHash, idem = '') => [ts, nonce, method.toUpperCase(), pathQuery, bodyHash, idem].join('\n');
 
-export async function createApiKey(ctx, { scope, label = null }) {
+export async function createApiKey(ctx, { scope, label = null, product = null }) {
   const keyId = newId('mk').slice(0, 21);
-  await ctx.db.run('INSERT INTO api_key (key_id, tenant_id, scope, label, created_at) VALUES (?,?,?,?,?)', keyId, ctx.tenantId, scope, label, ctx.now());
-  await audit(ctx, 'key.create', { key_id: keyId, scope, label });
+  await ctx.db.run('INSERT INTO api_key (key_id, tenant_id, scope, label, created_at, product) VALUES (?,?,?,?,?,?)', keyId, ctx.tenantId, scope, label, ctx.now(), product);
+  await audit(ctx, 'key.create', { key_id: keyId, scope, label, product });
   return { key_id: keyId, secret: await keySecret(ctx.master, keyId), scope };
 }
 

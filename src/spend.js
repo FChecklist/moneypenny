@@ -1,11 +1,12 @@
 // Spending: reserve -> capture / release, refunds, chargeback.
-import { ApiError, DAY, MIN, newId, int, str, ref } from './util.js';
+import { ApiError, DAY, MIN, newId, int, str, ref, endOfIstDayAfter } from './util.js';
 import { getSettings, creditsFromMinor, minorFromCredits } from './settings.js';
 import { findAccount, addPaid } from './accounts.js';
 import { post } from './ledger.js';
 import { emit } from './outbox.js';
 import { claimPaymentRef, findPayment, lc, payId } from './wallet.js';
 import { audit } from './audit.js';
+import { mintMpc, cleanApplyMeta } from './invoice/engine.js';
 
 const PRIORITY = { bonus: 0, commission: 1, bought: 2 }; // spend order
 
@@ -29,6 +30,14 @@ function allocate(lots, limit, bonusCap, canUseBonus) {
   return parts;
 }
 const sum = (parts) => parts.reduce((a, p) => a + p.take, 0);
+/**
+ * Owner ruling 6 Dec 2026: credits keep the currency they were paid in. A paid lot (bought, commission) with no
+ * currency is a legacy lot and counts as INR. A bonus lot with no currency was never paid in any currency
+ * (a gift): it is not tied to one and may help pay either, within the bonus share as before.
+ */
+export const lotCurrency = (l) => l.currency ?? (l.bucket === 'bonus' ? null : 'INR');
+/** Only the lots of this currency (plus currency-free bonus) may pay. Never the other currency, never converted. */
+const ofCurrency = (lots, cur) => lots.filter((l) => { const c = lotCurrency(l); return c === null || c === cur; });
 
 const saleOf = (origin) => (origin && /^sale:/i.test(origin) ? origin.slice(5).toLowerCase() : null);
 /** Credits a refund of the sale still claims (they were held, spent or in a conversion when it was refunded). 0 if none. */
@@ -76,10 +85,11 @@ export async function reserve(ctx, b) {
   if (done) throw new ApiError(409, 'order_already_paid_with_credits', 'This order was already completed.');
 
   const now = ctx.now();
-  const lots = await ctx.db.all(
-    'SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?) AND eligible_at <= ?',
+  const allLots = await ctx.db.all(
+    'SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?) AND eligible_at <= ?',
     ctx.tenantId, acc.id, now, now,
   );
+  const lots = ofCurrency(allLots, cur); // an INR order is paid only from INR credits, a USD order only from USD credits
   const canUseBonus = !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits;
   const bonusCap = Math.floor((orderCredits * s.bonus_max_order_pct) / 100);
 
@@ -112,8 +122,8 @@ async function placeHold(ctx, s, acc, parts, h) {
   const holdId = newId('hold');
   const expiresAt = now + s.hold_minutes * MIN;
   await ctx.db.run(
-    "INSERT INTO hold (id, tenant_id, account_id, order_ref, order_minor, currency, credits, credit_value_minor, cash_due_minor, status, created_at, expires_at, rate_cpu, rate_inr, product, item) VALUES (?,?,?,?,?,?,?,?,?,'held',?,?,?,?,?,?)",
-    holdId, ctx.tenantId, acc.id, h.orderRef, h.orderMinor, h.cur, h.credits, h.orderMinor - h.cashDue, h.cashDue, now, expiresAt, s.credits_per_usd, s.inr_paise_per_usd, h.product ?? null, h.item ?? null,
+    "INSERT INTO hold (id, tenant_id, account_id, order_ref, order_minor, currency, credits, credit_value_minor, cash_due_minor, status, created_at, expires_at, rate_cpu, rate_inr, product, item, apply_meta) VALUES (?,?,?,?,?,?,?,?,?,'held',?,?,?,?,?,?,?)",
+    holdId, ctx.tenantId, acc.id, h.orderRef, h.orderMinor, h.cur, h.credits, h.orderMinor - h.cashDue, h.cashDue, now, expiresAt, s.credits_per_usd, s.inr_paise_per_usd, h.product ?? null, h.item ?? null, h.applyMeta ?? null,
   );
   for (const p of parts) {
     const r = await ctx.db.run('UPDATE lot SET remaining = remaining - ? WHERE id = ? AND remaining >= ?', p.take, p.lot.id, p.take);
@@ -122,6 +132,18 @@ async function placeHold(ctx, s, acc, parts, h) {
     await post(ctx, { accountId: acc.id, bucket: p.lot.bucket, delta: -p.take, kind: 'hold', ref: holdId, lotId: p.lot.id, status: 'pending' });
   }
   return { holdId, expiresAt };
+}
+
+/** What of `need` credits this person could spend right now (nothing is written). `acc` may be null. `currency` (INR/USD) limits it to that currency's credits. */
+export async function usableCredits(ctx, s, acc, need, currency = null) {
+  const now = ctx.now();
+  let lots = acc
+    ? await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at >= ?) AND eligible_at <= ?', ctx.tenantId, acc.id, now, now)
+    : [];
+  if (currency != null) lots = ofCurrency(lots, currency); // a spend in a currency uses only that currency's credits
+  const canUseBonus = acc ? !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits : false;
+  const parts = allocate(lots, need, Math.floor((need * s.bonus_max_order_pct) / 100), canUseBonus);
+  return { parts, have: sum(parts) };
 }
 
 /**
@@ -137,6 +159,9 @@ export async function reserveItem(ctx, b) {
   if (!cat) throw new ApiError(404, 'no_item', 'No such item on the price list.');
   if (b.credits != null && b.credits !== cat.credits) throw new ApiError(409, 'price_changed', 'The price has changed.', { price_credits: cat.credits });
   const need = cat.credits;
+  // A price-list item costs credits, not money. When the caller names a currency, only that currency's credits pay.
+  const spendCur = b.currency ?? null;
+  if (spendCur !== null && spendCur !== 'INR' && spendCur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const acc = await findAccount(ctx, b.email);
   if (acc && acc.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');
   const open = await ctx.db.first("SELECT id, account_id, credits, product, item, expires_at FROM hold WHERE tenant_id = ? AND order_ref = ? AND status = 'held'", ctx.tenantId, orderRef);
@@ -147,15 +172,9 @@ export async function reserveItem(ctx, b) {
   if (open) throw new ApiError(409, 'order_has_open_hold', 'This order already has a hold. Capture or release it first.');
   const done = await ctx.db.first("SELECT id FROM hold WHERE tenant_id = ? AND order_ref = ? AND status = 'captured'", ctx.tenantId, orderRef);
   if (done) throw new ApiError(409, 'order_already_paid_with_credits', 'This order was already completed.');
-  const now = ctx.now();
-  const lots = acc
-    ? await ctx.db.all('SELECT * FROM lot WHERE tenant_id = ? AND account_id = ? AND remaining > 0 AND (expires_at IS NULL OR expires_at > ?) AND eligible_at <= ?', ctx.tenantId, acc.id, now, now)
-    : [];
-  const canUseBonus = acc ? !s.bonus_needs_paid || acc.paid_credits >= s.bonus_unlock_min_credits : false;
-  const parts = allocate(lots, need, Math.floor((need * s.bonus_max_order_pct) / 100), canUseBonus);
-  const have = sum(parts);
+  const { parts, have } = await usableCredits(ctx, s, acc, need, spendCur);
   if (have < need) throw new ApiError(402, 'insufficient_credits', 'Not enough credits for this.', { price_credits: need, usable_credits: have, short_by: need - have });
-  const { holdId, expiresAt } = await placeHold(ctx, s, acc, parts, { orderRef, orderMinor: 0, cur: 'CRD', credits: need, cashDue: 0, product, item });
+  const { holdId, expiresAt } = await placeHold(ctx, s, acc, parts, { orderRef, orderMinor: 0, cur: 'CRD', credits: need, cashDue: 0, product, item, applyMeta: cleanApplyMeta(b) });
   return { hold_id: holdId, credits: need, product, item, expires_at: expiresAt };
 }
 
@@ -200,7 +219,9 @@ export async function capture(ctx, b) {
     await addPaid(ctx, h.account_id, creditsFromMinor(h.rate_inr ? { ...s, credits_per_usd: h.rate_cpu, inr_paise_per_usd: h.rate_inr } : s, h.currency, h.cash_due_minor));
   }
   await emit(ctx, 'spend.captured', { hold_id: h.id, account_id: h.account_id, order_ref: h.order_ref, credit_applied: h.credits, cash_due_minor: h.cash_due_minor, payment_ref: payRef });
-  return { hold_id: h.id, status: 'captured', credit_applied: h.credits, cash_due_minor: h.cash_due_minor };
+  // Credits applied to an item get their Moneypenny credit transaction ID (MPC-<CODE>-<YYYYMMDD>-<NNNNNN>), returned here and kept for ever.
+  const mpc = h.product ? await mintMpc(ctx, h) : null;
+  return { hold_id: h.id, status: 'captured', credit_applied: h.credits, cash_due_minor: h.cash_due_minor, ...(mpc ?? {}) };
 }
 
 /** Puts held credits back. Credits that came from a reversed (charged-back) payment are NOT restored. */
@@ -263,6 +284,7 @@ async function refundOrder(ctx, b) {
   const parts = (await partsOf(ctx, h.id)).sort((a, c) => a.bucket.localeCompare(c.bucket));
   let todo = want;
   let returned = 0;
+  const lots = [];
   const now = ctx.now();
   for (const p of parts) {
     if (todo <= 0) break;
@@ -277,15 +299,20 @@ async function refundOrder(ctx, b) {
     }
     const keep = await withholdDebt(ctx, p.lot_id, give, h.id, h.account_id, p.bucket);
     if (keep < 1) continue;
+    // Owner ruling 5 Dec 2026: returned credits are valid to the end (India time) of day returned_expiry_days
+    // counted from the day of the return (the cancellation). Never shorter than the lot they came from; no end stays no end.
     let expires = p.expires_at;
-    if (expires != null) expires = Math.max(expires, now + s.reinstate_min_days * DAY);
+    if (expires != null) expires = Math.max(expires, endOfIstDayAfter(now, s.returned_expiry_days));
     const id = newId('lot');
+    // Owner ruling 6 Dec 2026: credits come back in the currency they were paid in (the source lot's currency).
+    const cur = (await ctx.db.first('SELECT currency FROM lot WHERE id = ?', p.lot_id))?.currency ?? null;
     await ctx.db.run(
-      "INSERT INTO lot (id, tenant_id, account_id, bucket, original, remaining, created_at, expires_at, eligible_at, source, source_ref, origin) VALUES (?,?,?,?,?,?,?,?,?,'reinstate',?,?)",
-      id, ctx.tenantId, h.account_id, p.bucket, keep, keep, now, expires, 0, `${h.id}:${p.lot_id}:${p.refunded}`, p.origin,
+      "INSERT INTO lot (id, tenant_id, account_id, bucket, original, remaining, created_at, expires_at, eligible_at, source, source_ref, origin, currency) VALUES (?,?,?,?,?,?,?,?,?,'reinstate',?,?,?)",
+      id, ctx.tenantId, h.account_id, p.bucket, keep, keep, now, expires, 0, `${h.id}:${p.lot_id}:${p.refunded}`, p.origin, cur,
     );
-    await post(ctx, { accountId: h.account_id, bucket: p.bucket, delta: keep, kind: 'reinstate', ref: h.id, lotId: id });
+    await post(ctx, { accountId: h.account_id, bucket: p.bucket, delta: keep, kind: 'reinstate', ref: h.id, lotId: id, currency: cur });
     returned += keep;
+    lots.push({ lot_id: id, bucket: p.bucket, credits: keep, expires_at: expires, currency: cur });
   }
   // the bonus unlock a cash-paid order earned goes back in proportion to what is returned
   if (h.cash_due_minor > 0 && h.payment_ref) {
@@ -295,7 +322,10 @@ async function refundOrder(ctx, b) {
   }
   await ctx.db.run('UPDATE hold SET refunded_credits = refunded_credits + ? WHERE id = ?', want, h.id);
   await emit(ctx, 'refund.credits_returned', { hold_id: h.id, account_id: h.account_id, credits: returned });
-  return { returned_credits: returned, money_due_minor: 0 };
+  // expires_at: the last moment (inclusive) every credit given back here can still be used = the earliest end among
+  // the lots written; null when nothing came back or none of them has an end.
+  const ends = lots.map((l) => l.expires_at).filter((e) => e != null);
+  return { returned_credits: returned, money_due_minor: 0, expires_at: ends.length ? Math.min(...ends) : null, returned_lots: lots };
 }
 
 /** Credits that came from this payment may sit in a conversion: stop what can be stopped, flag the rest for a person. */
@@ -318,7 +348,7 @@ async function refundPurchase(ctx, b) {
     if (await ctx.db.first('SELECT 1 x FROM verified_payment WHERE tenant_id = ? AND ref = ?', ctx.tenantId, payRef)) return { ...(await chargeback(ctx, { payment_ref: payRef }, { freeze: false })), returned_credits: 0, money_due_minor: 0 };
     throw new ApiError(404, 'no_purchase', 'No such purchase.');
   }
-  if (lot.expires_at != null && lot.expires_at <= ctx.now()) throw new ApiError(409, 'purchase_expired', 'These credits have ended.');
+  if (lot.expires_at != null && lot.expires_at < ctx.now()) throw new ApiError(409, 'purchase_expired', 'These credits have ended.');
   const want = b.credits == null ? lot.remaining : int(b.credits, 'credits', { min: 1 });
   if (want < 1 || want > lot.remaining) throw new ApiError(409, 'credits_already_used', `Only ${lot.remaining} unspent credits can be refunded.`, { refundable_credits: lot.remaining });
   // Money per credit is what was paid; rounded down (never more than was paid), never more than is left to refund.

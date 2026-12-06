@@ -21,7 +21,7 @@ async function alertAll(db, now, type, payload) {
 /**
  * Run once a day at 00:00 UTC. A day's rate is fixed: a second run on the same UTC day changes nothing.
  * There is NO approval gate: a big but valid move is accepted. A rate that is missing, zero, negative, not a number,
- * outside a wide technical band (INR 10 to 500 per US$), or more than 50% away from the last good rate (a bad feed,
+ * outside a wide technical band (₹10 to ₹500 per US$), or more than 50% away from the last good rate (a bad feed,
  * not a market move) is rejected: the last good rate is kept and an alert is raised. A failed fetch does the same.
  * A person can fix a bad day with overrideRate().
  */

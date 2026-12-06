@@ -3,15 +3,17 @@
 import { newId, hmacHex, ApiError, MIN } from './util.js';
 
 export async function emit(ctx, type, payload) {
+  const id = newId('evt');
   await ctx.db.run(
     'INSERT INTO outbox (id, tenant_id, type, payload, created_at, next_at) VALUES (?,?,?,?,?,?)',
-    newId('evt'), ctx.tenantId, type, JSON.stringify(payload), ctx.now(), ctx.now(),
+    id, ctx.tenantId, type, JSON.stringify(payload), ctx.now(), ctx.now(),
   );
+  return id;
 }
 
 export const webhookSecret = (master, endpointId) => hmacHex(master, `mnp-wh:${endpointId}`);
 
-export async function addEndpoint(ctx, url) {
+export async function addEndpoint(ctx, url, product = null) {
   let u;
   try {
     u = new URL(url);
@@ -27,7 +29,7 @@ export async function addEndpoint(ctx, url) {
   const blockedName = /(^|\.)(local|internal|lan|home|corp|intranet|private|localdomain|localhost)$/.test(h) || /^localhost(\.|$)/.test(h) || /(^|\.)(nip\.io|sslip\.io|xip\.io|localtest\.me|lvh\.me|traefik\.me|vcap\.me|1u\.ms|metadata\.google\.internal)$/.test(h);
   if (!local && (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h.startsWith('[') || h.includes(':') || blockedName || !h.includes('.'))) throw new ApiError(400, 'bad_url', 'Webhook address must be a public host name.');
   const id = newId('whk');
-  await ctx.db.run('INSERT INTO webhook_endpoint (id, tenant_id, url, created_at) VALUES (?,?,?,?)', id, ctx.tenantId, url, ctx.now());
+  await ctx.db.run('INSERT INTO webhook_endpoint (id, tenant_id, url, created_at, product) VALUES (?,?,?,?,?)', id, ctx.tenantId, url, ctx.now(), product);
   return { id, secret: await webhookSecret(ctx.master, id) };
 }
 

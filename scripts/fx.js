@@ -2,7 +2,7 @@
 // (er-api, then fawaz); set MNP_FX_SOURCE=stub for the offline stub (INR orders are refused on a stub rate).
 //   node scripts/fx.js refresh      fetch today's rates (fixed for the UTC day)
 //   node scripts/fx.js list         show recent rates
-//   node scripts/fx.js override INR 70.5 "reason"   fix a bad day (kept in history)
+//   node scripts/fx.js override <code> <rate> "reason"   fix a bad day (kept in history); the rupee rate of ₹70.50 is "INR" then "70.5"
 import { openDb, migrate } from '../src/db.js';
 import { refreshRates, overrideRate, stubSource } from '../src/fx.js';
 import { productionSource } from '../src/fx-sources.js';
