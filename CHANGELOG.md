@@ -1,6 +1,74 @@
 # Changelog
 
-Newest first. Dates are in IST. Version numbers are MAJOR.MINOR.PATCH. This product only started numbering versions on 21 Nov 2026; everything built before that sits under 0.1.0 (the number `package.json` carried until 0.2.0 was started) and is listed below as dated milestones taken from git history.
+Newest first. Dates are in IST. Version numbers are MAJOR.MINOR.PATCH. What is live today is named in `version.json`. Versions marked "not deployed" are in the repo only. Before 0.2.0 the product had no version numbers; that work sits under 0.1.0 as dated milestones taken from git history.
+
+## 0.5.0 - 2026-12-06 (INR and US$ from one price table; not deployed)
+Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (India) and US$ (rest of world); the one price list is housie common.js `TB.PACKS`; no fx for amounts; refunds return in the currency paid.
+- `USD_PACKS` (src/settings.js): the fixed US$ price in cents of the eight table packs (3,400 credits = US$34 ... 42,100 = US$421). `priceMinor` uses it for USD, so a US$ pack is never priced from the exchange rate and a USD order works while the rate is stale. A USD pack order is stored with `fixed_price = 1`.
+- `GET /v1/game_pay/quote` reads `currency` (INR or USD, else 400 `bad_currency`); `to_buy` is priced in that currency.
+- Credits keep the currency they were paid in: a returned (reinstated) lot and its ledger entry carry the source lot's currency; `returned_lots[].currency` in the refund answer.
+- `GET /v1/balance` adds `by_currency` (credits per currency; a paid lot with no currency counts as INR; currency-free bonus under `none`).
+- Pay links keep the host's currency (BOSS ruling 6 Dec 2026): `POST /v1/game_pay/link` takes `currency` (INR/USD, else 400), stored on the link; `GET /v1/game_pay/link` uses it when no `currency` is asked. Migration 0007_paylink_currency.sql (one nullable column); lot.currency and entry.currency already existed.
+- Tests: `test/currency.test.js` (C1-C5).
+Fix round 1 (audit 0.5.0-B FAIL steps 3 and 8 on 1643157):
+- Credits pay only an order in their own currency: `reserve` uses only lots whose currency equals the order currency (INR or USD); a paid lot (bought, commission) with no currency is legacy and counts as INR; a bonus lot with no currency was never paid in any currency and stays usable for either (within the bonus share, as before). Short of that currency = the usual cash-due answer; never the other currency, never converted. `reserve_item` takes an optional `currency` and then uses only that currency's credits (402 `insufficient_credits` if short); without it a price-list spend stays credit-only as before. Returned credits keep the source lot's currency and the 365-day end.
+- Tests: `test/currency-spend.test.js` (CS1-CS7), each seen red with its filter removed. `test/fx.test.js` hold-rate test now buys INR credits for its INR order (it had paid an INR order from US$ credits).
+Fix round 2 (audit 0.5.0-A2 FAIL M1 on cd4d442): `POST /v1/game_pay/link/start` opens the order in the pay link's stored currency, so the order matches the amount the payee was shown; a different `currency` in the request is refused (400 `bad_currency`), on start and on `GET /v1/game_pay/link`; a legacy link (no stored currency) keeps the old INR base behaviour. Test C6.
+
+## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; not deployed)
+Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
+- `POST /v1/refund` `type:"order"`: credits given back for a cancelled, fully paid order are now valid to 23:59:59.999 IST (UTC+5:30) on day 365 counted from the India-time date of the return (the cancellation date). Was: the old end, or at least 30 days from the return. A returned lot is never made shorter than the lot it came from (the later end wins; no end stays no end).
+- New setting `returned_expiry_days` (365, 1 to 3650). `reinstate_min_days` is no longer read (kept in the schema, marked superseded, so a tenant that stored it is not refused).
+- Unchanged and now tested: an order whose hold was not captured (never captured, or cash part only partly paid) gets 409 `hold_not_captured` and nothing back; a second return gets 409 `nothing_to_return`; a replay with the same Idempotency-Key gives the first answer.
+- Contract: `/v1/refund` description and the `hold_not_captured` error code (regenerated `contract/v1/openapi.json`). RULES.md, API.md, OWNER-DECISIONS.md, KNOWLEDGE.md, GO-LIVE-PAID-PATH.md section 9.
+- No migration. Bought, bonus and commission lot ends are not changed (they still end at the exact moment, not the end of the day; open for the owner).
+- Tests: 7 new (`test/returned-expiry.test.js`, RX1 x3, RX2-RX5).
+Fix round 1 (audits 0.4.2-A PASS, 0.4.2-B FAIL on 2df3c7b):
+- H1: `wrangler.toml` now says `workers_dev = true` (was false). The console and IT Services call the live workers.dev address (the custom domain answers server calls with a 403); a `wrangler deploy` with false would have switched that address off, and a version rollback does not switch it back. Guard test `test/wrangler-config.test.js` (WR1, WR2). Deploy steps rewritten (docs/GO-LIVE-PAID-PATH.md section 10).
+- L1: the `/v1/refund` order answer adds `expires_at` (earliest end among the lots given back, inclusive; null if none ends) and `returned_lots` (`lot_id, bucket, credits, expires_at`), so the console can store the per-game valid-until date. New contract example `refund_order`; contract test checks it.
+- A-L1: a lot is now usable through its `expires_at` millisecond (inclusive) everywhere: reads use `expires_at >= now`, the sweep ends lots with `expires_at < now`. So returned credits really are usable at 23:59:59.999 IST. Test RX6. (Bought, bonus and commission lots move by the same 1 ms.)
+- Stale docs fixed: OWNER-DECISIONS (30-day line), README (30-day line), STATE (0.4.1 live, 0.4.2 line), the 0.4.1 release record (steps 9 and 10 done 5 Dec, ₹1 test PASS).
+- Fixed: the 0.4.1 release record (f5b33ea) wrote the letters-before-a-number form for the ₹1 test, which failed the rupee guard RS3; now the rupee sign. Whole suite 405 on node and on the Durable Object adapter.
+
+## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026)
+Release record (added 5 Dec 2026):
+- Audits: OnePlus mnp2-A PASS and mnp2-B PASS on 7936165 (earlier round: mnp-A FAIL, mnp-B PASS on fac93b8; invoice engine mnpinv-A/B FAIL on e14a87c, fixed in 1a1cec7). Reports kept in ops-register audit-reports/2026-12-05/.
+- Deployed dark 5 Dec (go-live steps 1-5): Worker version a635e129 with the Hub off-switch (511142a); rollback 8893855d.
+- Rail on 5 Dec about 09:00 IST (steps 6-8): IT Services call-back purchase key mk_ef5c5a1fbb9743bdbe; IT Services redeployed as f692dde1 (rollback 681d0fae); site key set; ITS_BASE_URL and ITS_SITE in ead9d52; Worker version aacd1fab (rollback a635e129). /health: rail ok true.
+- Steps 9 (scheduler) and 10 (owner ₹1 test) done 5 Dec 2026; the ₹1 test PASS about 10:00 IST (ops-register NOW.md, dossier moneypenny-credits.md). The workers.dev address was switched on outside the repo the same day.
+
+- Every amount a payer or the owner can read now uses the rupee sign with Indian grouping (`₹2,39,900`), never a letter abbreviation before a number: the game pay quote and pay link (`amount_text`), the quote's `display_text`, the settings table, the docs, STATE, README and the contract. One formatter, `fmtInr` in `src/settings.js`, needs no locale data. A test (`test/rupee.test.js`) reads every shipped file and fails if the old text comes back.
+- The owner's ₹1 test now works as documented: a new setting `inr_test_pack` (null by default) takes exactly one pack priced exactly 100 paise, for example `{"100":100}`. It sits next to the real list only while set, a real pack of the same size wins, and `inr_packs` still refuses a price below 40 paise a credit. The real price table is not changed. `scripts/call.js` and `docs/GO-LIVE-PAID-PATH.md` section 7 use it, with the matching `CREDIT_PACKS` `{"100":100}` on IT Services.
+- `wrangler.toml` comment no longer names a plan; the README line, the API summary and the code comment about the hand-given bonus no longer use that word either.
+- Guards for what the audits found unguarded: the IT Services ping in `/health` (a ping that answers badly now fails a test even if the key would be accepted, IC25), and the invoice lookup on a second confirmation (the same invoice id and number come back, IC26).
+- RULES.md: `fx_max_age_hours` shows 24, as the code has it; the new setting is listed.
+- Tests: 8 new (RS1-RS4, IC24-IC26, and the rewritten IC22); whole suite 398.
+
+## 0.4.0 - 2026-12-04 (the paid path: game pay chain merged with the invoice engine, not deployed)
+- Merged branch `game-pay-chain` (IT Services rail adapter, per-game pay chain: quote, start, confirm, signed `payment_confirmed`, status, pay link, migration `0005_game_pay.sql`, signed `game.paid` event) into the invoice-engine line (payee fixes, price-block FX, invoice engine). Both kept; conflicts explained in ../REPORT.md. The migration keeps its audited file name, so a database that already ran it (or that ran `0005_fx_max_age_24h.sql` without it) applies only what is missing.
+- The Worker now picks the real IT Services rail when `ITS_BASE_URL`, `ITS_SITE` and `ITS_SITE_KEY` are all set (`railFromEnv`); with any of them missing it keeps the rail that refuses.
+- Rail matches the live IT Services 0.2.2 exactly: `POST /api/pay/credit-order` with header `x-site-key` and body `{ site, payment_ref (our order id), mp_order_ref, credits, amount_minor, currency: "INR", payer_email, game_id? }`; verify through `/api/pay/credit-verify`. IT Services calls back `POST /v1/game_pay/payment_confirmed` (purchase key, `Idempotency-Key: pay:<path>:<payment id>`); `paid_at` (epoch ms) is used for the invoice date when it is sent.
+- A refusal that cannot change by asking again (401 wrong key or site, 400 pack not on IT Services' price list or wrong amount, 409, USD, an answer with a different amount) fails the order at once and lists it among the dead letters. Network errors and 5xx still wait and retry.
+- An order made for a game now carries the game's product and game id, so its invoice is issued at confirm instead of waiting for a person (`invoice_pending`).
+- `GET /health`: `rail.ok` is true only when the rail is configured AND IT Services answers its ping AND accepts the site key (an order for 0 credits that is refused after the key check; nothing is created). The answer is remembered 30 seconds. A deployed service never reports the stub or the refusing rail as working.
+- `scripts/call.js`: one signed call to a deployed Moneypenny with a key the owner holds (settings, catalogue, game start). Key read from the environment, never printed.
+- `docs/GO-LIVE-PAID-PATH.md`: secret names on both sides and which must match, site registration, deploy order, rollback, the ₹1 test.
+- Tests: 23 new (`test/itservices-contract.test.js`) against a stand-in built from the live IT Services rules (`test/fake-itservices.js`); whole suite 391 on node and on the Durable Object adapter.
+
+## 0.3.1 - 2026-12-04 (invoice engine fix round 2, not deployed)
+- Signed invoice view link now expires: the expiry (default 30 days) is inside the signed data and in the URL (`/inv/<id>?e=<seconds>&s=<sig>`). An expired link, a changed or missing expiry and an old-style link all get the same 404 as a bad signature. Every pull answer, webhook and e-mail carries a fresh link.
+- Rajat Sir (`startup`) now has registry code COA, so its applied items get `MPC-COA-YYYYMMDD-NNNNNN`. Its mailbox rajat@rajatsir.com is ready (tested both ways 4 Dec 2026): its e-mail is sent. PROJEXA (zara@) and Veridian stay held.
+- Invoice and MPC reads are refused (403 `key_not_bound`) for any non-admin key that is not bound to a product; a bound key reads only its own product. `product_required` is no longer returned. Each product key must be issued bound before go-live (docs/INVOICE-API.md, section 8). Contract regenerated.
+- Tests: the word guard now also rejects city names, and the invoice footer lines are checked exactly.
+
+## 0.3.0 - 2026-12-04 (invoice engine, not deployed)
+- ONE invoice engine for all products (docs/INVOICE-SPEC.md, docs/INVOICE-API.md). Product table `src/invoice/products.js` (housie, bingo, hoa, rwa, projects, startup, dpdp): adding a product = adding a row.
+- An invoice is made once per verified payment (in `creditPurchase`, reached by `rail/confirm` and `credit_purchase`), never for an unpaid or refused one. Numbers `ITS/IN|EX/YYYY-YY/NNNNNN` by Indian financial year, gapless, series by payment currency only; `CN-IN`/`CN-EX` reserved. Invoices cannot be updated or deleted (triggers).
+- Foreign invoices carry the INR equivalent and the named rate from a real source; no real rate = empty and flagged, never invented.
+- Moneypenny credit transaction ID `MPC-<CODE>-<YYYYMMDD>-<NNNNNN>` per applied item, returned by `capture` (`mpc_txn_id`), kept on the credit statement; none (and a stated reason) for a product with no confirmed code.
+- Delivery: signed per-product webhooks (`invoice.issued`, `invoice.credits_applied`) through a retried outbox; pull routes `GET /v1/invoices`, `/v1/invoices/:id`, `/v1/mpc_txn`; signed print page `/inv/:id`; e-mail from the product's own mailbox via Resend, held (logged) when the mailbox is not set up or there is no `RESEND_API_KEY`. No PDF attachment (see docs/INVOICE-API.md).
+- Keys and webhook addresses can belong to one product. New setting `invoice_mail_delay_minutes` (3). Migration 0006. Admin health shows invoices waiting for a product and failed deliveries.
+- Worker: `scheduled()` and a Durable Object method send due invoices (no cron trigger added).
 
 ## 0.2.0 - 2026-11-27 (Moneypenny step 2, not deployed)
 - Real exchange-rate sources: Exchange Rate API (`er-api`) with the fawaz currency API (`fawaz`) as fallback (`src/fx-sources.js`). The source name is stored in `fx_rate.source`. `RATE_ATTRIBUTION` text exported. Sanity band and the 50% move guard unchanged.
@@ -9,16 +77,16 @@ Newest first. Dates are in IST. Version numbers are MAJOR.MINOR.PATCH. This prod
 - `GET /v1/quote` and `buy_credits` answers add `rate_source`, `rate_as_of`, `rate_attribution` (real source only), `rate_lock_minutes`, `price_note_en`. No existing field renamed.
 - `scripts/fx.js refresh` uses the real chain (set `MNP_FX_SOURCE=stub` for the offline stub).
 
-## Also not deployed, before 0.2.0 (no separate version number)
+## Between 0.1.0 and 0.2.0 (no version number; went live inside 0.4.1)
 
-These changes came after the deployed code (65b86c8) and are part of what goes live with 0.2.0. They need fresh independent audit passes before a deploy, and the version files updated (see KNOWLEDGE.md) when they go live.
+These changes came after the first deploy (65b86c8) and before 0.2.0. They were never deployed on their own; they are part of the code that went live as 0.4.1.
 
 - 20 Nov 2026, 00:11: Console wallet: the failure count restarts after each successful step.
 - 20 Nov 2026, 00:06 to 00:08: Console wallet: any unfinished order reaches the owner after 2 hours; a reopened click restarts its clock.
 - 19 Nov 2026, 22:48 to 23:44: Console wallet module (test mode): buy a fixed-price pack, then spend on a game item with reserve, game step and capture. Reworked after audit findings: capture first then grant, refund on a clear refusal, repeat requests return the same result. `reserve_item` can now be repeated safely and an order can carry a fixed price. API contract regenerated.
 - 19 Nov 2026, 15:11 to 19:28: A credit pack in INR can have one fixed price (setting `inr_packs`), so a late payment is never re-priced. Price band of 40 to 160 paise per credit. Migration 0004 added.
 
-## 0.1.0 (live since 19 Nov 2026, IST)
+## 0.1.0 (first deploy, 19 Nov 2026; replaced by later deploys)
 
 Released code: 65b86c8. Worker `moneypenny` at moneypenny.corporatetambola.com, no money flowing (no payment side, no rate source).
 
@@ -30,3 +98,4 @@ Milestones that make up 0.1.0:
 - 17 Nov 2026, 11:00 to 13:27: AI-ready layer (scoped keys, ask-only AI key, approvals, kill switch), currency renamed to plain Moneypenny with a coin icon, SQLite Durable Object executor, payment notice, commission and capture checks.
 - 17 Nov 2026, 10:26 to 10:36: Single gate with price list and rail outbox, daily FX table (5 percent margin, 120-minute order lock), versioned API contract folder with a contract test.
 - 17 Nov 2026, 09:46 to 10:02: Phase 0 build: credit ledger (append-only, hash-chained), three credit piles (bought, bonus, commission), holds, spend gate, refunds, conversion skeleton (records only), reconcile views. First audit fixes.
+- 20 Nov 2026: the game pay chain branch (code ea2469c) was also deployed dark as Worker version 8893855d (no keys, no rail). This line was later merged into master as 0.4.0.

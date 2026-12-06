@@ -2,12 +2,13 @@
 // NOT deployed in Phase 0. Needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
 // the adapter it uses (do.js) is tested against a stand-in storage in test/do.test.js.
 import { DurableObject } from 'cloudflare:workers';
-import { unconfiguredRail } from './rail.js';
+import { railFromEnv } from './itservices-rail.js';
 import { createApp } from './api.js';
 import { doDb } from './do.js';
 import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
+import { resendMailer, fetchSend } from './invoice/delivery.js';
 
 export class MoneypennyDO extends DurableObject {
   constructor(ctx, env) {
@@ -17,16 +18,27 @@ export class MoneypennyDO extends DurableObject {
       const db = doDb(ctx.storage);
       ctx.storage.transactionSync(() => migrate(db, MIGRATIONS)); // a half-applied migration is rolled back
       // MNP_STATUS_URL (a plain variable, not a secret) points at the Hub's status.json: the global off-switch
-      this.app = createApp({ db, master: env.MNP_MASTER_SECRET, rail: unconfiguredRail, status: env.MNP_STATUS_URL ? urlStatus(env.MNP_STATUS_URL, { store: { get: () => ctx.storage.get('mnp_status'), set: (v) => ctx.storage.put('mnp_status', v) } }) : env.MNP_STATUS_OPTIONAL === '1' ? async () => ({ hub: { mode: 'on' } }) /* chosen on purpose: no global switch */ : async () => null /* no switch configured: changes stay shut */, requireRate: true });
+      this.app = createApp({ db, master: env.MNP_MASTER_SECRET, rail: railFromEnv(env) /* the real payment side only when ITS_BASE_URL, ITS_SITE and ITS_SITE_KEY are all set; otherwise the stub that refuses */, status: env.MNP_STATUS_URL ? urlStatus(env.MNP_STATUS_URL, { store: { get: () => ctx.storage.get('mnp_status'), set: (v) => ctx.storage.put('mnp_status', v) } }) : env.MNP_STATUS_OPTIONAL === '1' ? async () => ({ hub: { mode: 'on' } }) /* chosen on purpose: no global switch */ : async () => null /* no switch configured: changes stay shut */, requireRate: true, send: fetchSend(), mail: env.RESEND_API_KEY ? resendMailer(env.RESEND_API_KEY) : null /* no key: invoice e-mails are held, never sent */, publicUrl: env.MNP_PUBLIC_URL || undefined });
     });
   }
   fetch(request) {
     return this.app.fetch(request);
+  }
+  // Sends the invoice webhooks and e-mails that are due, for every tenant. Called by the Worker's scheduled() below.
+  async deliverInvoices() {
+    const out = [];
+    for (const t of await this.app.db.all('SELECT id FROM tenant')) out.push(await this.app.deliverInvoices(t.id));
+    return out;
   }
 }
 
 export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
+  },
+  // Not scheduled yet: add a [triggers] crons line to wrangler.toml when the owner wants invoice delivery to run by itself
+  // (until then POST /v1/admin/invoices/deliver does the same).
+  scheduled(event, env, ctx) {
+    ctx.waitUntil(env.MNP.get(env.MNP.idFromName('main')).deliverInvoices());
   },
 };

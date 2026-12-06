@@ -4,9 +4,9 @@ For what the product is and how it is built, see README.md. For the live state a
 
 ## Version
 
-- Current version: **0.1.0** (live since 19 Nov 2026 IST, code 65b86c8). `package.json` is ahead at 0.2.0 (FX step 2, not deployed). `version.json` moves to 0.2.0 only in the PR that deploys it.
+- Live version: **0.4.1** (deployed 5 Dec 2026 IST, Worker version aacd1fab, code ead9d52). This is what `version.json` says.
+- `package.json` is ahead at 0.5.0. Not yet deployed: 0.4.2 (returned credits last 365 days) and 0.5.0 (INR and US dollar pricing). `version.json` moves to the new number only in the PR that deploys it.
 - Where the version lives: `version.json` at the repo root (product, version, releasedAt, releasedAtIST, commit, and a `changes` list). This product has no static site; the Worker serves the API only, so `version.json` is not served. Version history in words: `CHANGELOG.md`.
-- Not yet deployed: 0.2.0 (real FX sources) plus the INR fixed pack price and the console wallet module are in the repo but not live. They go live under the version chosen in the deploy PR.
 
 ### How to bump (mandatory for every deployed change)
 
@@ -25,3 +25,9 @@ For what the product is and how it is built, see README.md. For the live state a
 - A stub rate (source `stub`) never prices INR orders: 503 `rate_source_not_configured`. Only for tests: `allowStubRate`.
 - Nothing in the Worker calls `refreshRates` yet (no cron/scheduled handler exists). Rates must be fed by `node scripts/fx.js refresh` or a scheduled job added later; until then INR stays refused in production.
 - Tests use fake fetch functions only (`test/fx-sources.test.js`); never the network.
+
+## Returned credits (5 Dec 2026, v0.4.2)
+- `refundOrder` (src/spend.js) sets a returned lot's end to `max(old end, endOfIstDayAfter(now, returned_expiry_days))`; `endOfIstDayAfter` (src/util.js) = 23:59:59.999 IST on the IST date of `now` plus N days. A lot with no end (null) stays null. Tests: `test/returned-expiry.test.js` (RX1-RX6).
+- Lot ends are inclusive since 0.4.2: live while `expires_at >= now`, swept when `expires_at < now` (spend.js, wallet.js, convert.js, reconcile.js). So a returned lot is usable through 23:59:59.999 IST.
+- Moneypenny is called live on https://moneypenny.raajat-agarwal.workers.dev (the custom domain gives server calls a Cloudflare 403). `wrangler.toml` must keep `workers_dev = true`; `test/wrangler-config.test.js` guards it.
+- "Complete payment" = the hold is captured: capture refuses a hold whose cash part is not covered by a noted payment (422 `underpaid` / 402 `payment_not_verified`), so an unpaid or partly paid order can never be returned.

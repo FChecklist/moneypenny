@@ -1,14 +1,19 @@
 {
   "product": "corporate-moneypenny",
-  "version": "0.1.0",
-  "releasedAt": "2026-11-19T03:33:55Z",
-  "releasedAtIST": "2026-11-19T09:03:55+05:30",
-  "commit": "65b86c8",
+  "version": "0.4.1",
+  "releasedAt": "2026-12-05T03:32:33Z",
+  "releasedAtIST": "2026-12-05T09:02:33+05:30",
+  "commit": "ead9d52",
   "changes": [
+    {
+      "version": "0.4.1",
+      "releasedAt": "2026-12-05T03:32:33Z",
+      "notes": "The paid path is live: Worker version aacd1fab, code ead9d52, deployed 5 Dec 2026 about 09:00 IST (time shown is that commit's time; the exact deploy time was not recorded). Real IT Services payment rail, per-game pay chain, invoice engine, real exchange-rate sources, Hub off-switch set, and the owner's ₹1 test passed about 10:00 IST. This deploy carried 0.2.0, 0.3.0, 0.3.1 and 0.4.0 together; they were never deployed alone. Not in this deploy: 0.4.2 (returned credits last 365 days) and 0.5.0 (INR and US dollar pricing), which are in the repo only. Details in CHANGELOG.md."
+    },
     {
       "version": "0.1.0",
       "releasedAt": "2026-11-19T03:33:55Z",
-      "notes": "First live version of the Moneypenny credit ledger on its Cloudflare Worker (code 65b86c8, deployed 19 Nov 2026 IST; time shown is that commit's time because the exact deploy time was not recorded). Built over 17 to 19 Nov 2026 from the Phase 0 build and 19 audit rounds: ledger, spend holds, price list, FX table, AI-ready API, API contract, SQLite Durable Object executor. No payment side or rate source is connected. Changes made after this code (INR fixed pack price and the console wallet module) are in the repo but not deployed; see CHANGELOG.md, Not yet deployed."
+      "notes": "First live version of the Moneypenny credit ledger on its Cloudflare Worker (code 65b86c8, deployed 19 Nov 2026 IST; time shown is that commit's time). No payment side or rate source was connected. Built from the Phase 0 build and 19 audit rounds."
     }
   ]
 }

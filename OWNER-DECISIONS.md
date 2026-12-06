@@ -27,14 +27,24 @@ Added 17 Nov (gate and rates), all settings:
 - Not done: chargeback of a payment that paid an order's cash part; money refunds for credits returned to a lot after an order cancel.
 
 Other numbers I had to pick (please confirm or change):
-- INR rate: 7,000 paise per US$1 (Rs 70). The real rate is unknown. (`inr_paise_per_usd`)
-- Bought credit lasts 365 days; bonus 365 days; commission never ends; returned credits last at least 30 days.
+- INR rate: 7,000 paise per US$1 (₹70). The real rate is unknown. (`inr_paise_per_usd`)
+- Bought credit lasts 365 days; bonus 365 days; commission never ends; returned credits last to 23:59:59.999 IST on day 365 from the day they are given back (owner ruling 5 Dec 2026, below; was "at least 30 days").
 - Hold: 15 minutes, plus 5 minutes of grace for a late payment.
-- Smallest cash left to pay after credits: Rs 1 (100 paise). USD: none.
+- Smallest cash left to pay after credits: ₹1 (100 paise). USD: none.
 - Demo welcome rules: account 100, first game created 200, first game paid 200, first game completed 200 (700 in all, under the 800 cap).
 
 Open risks that need a person, not code: the CA questions in section 7 of the assessment, Razorpay's view on selling credits, the trademark check on the name, tax on bonus credits.
 - Bonus unlocks once a person has real paid value of US$1 (100 credits) on record, net of refunds and chargebacks. (`bonus_unlock_min_credits`)
 - Conversion calculates in INR by default, needs a person's approval, and TDS is rounded up.
 
-- FX: no approval gate on rate jumps (owner ruling holds). Only a technical sanity check: INR must be 10 to 500 per US$ and within 50% of the last good rate, otherwise the feed is treated as bad, the last good rate is kept and an alert is raised. A person can fix a bad day with `node scripts/fx.js override INR 70.5 "reason"` (history is kept).
+- FX: no approval gate on rate jumps (owner ruling holds). Only a technical sanity check: the rupee rate must be ₹10 to ₹500 per US$ and within 50% of the last good rate, otherwise the feed is treated as bad, the last good rate is kept and an alert is raised. A person can fix a bad day with `node scripts/fx.js override <code> <rate> "reason"` (for the rupee: code "INR", rate 70.5) (history is kept).
+
+## Owner ruling 5 Dec 2026: returned credits (0.4.2)
+
+Quoted: "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
+
+- A cancelled game's credits come back through `POST /v1/refund` `type:"order"` (the console calls it right after it sees the cancel, so the day of the return is the cancellation date).
+- They are valid to 23:59:59.999 India time (IST, UTC+5:30) on day 365 counted from that date. Setting `returned_expiry_days` (365). It replaces `reinstate_min_days` (30), which is no longer read.
+- A returned lot is never made shorter: if the credits it came from would have lasted longer, the later end is kept; a lot with no end keeps no end.
+- Only a completed order (hold captured, cash part fully paid) gets anything back. Not captured, or cash only partly paid: 409 `hold_not_captured`, nothing returned.
+- Open for the owner: bought, bonus and commission lots still end at the exact moment `*_expiry_days` after they were made (for example a purchase at 10:00 IST ends at 10:00 IST a year later), not at the end of the day. Not changed here.
