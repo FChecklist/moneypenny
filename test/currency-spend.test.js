@@ -108,3 +108,52 @@ test('CS7: a bonus lot (no currency, never paid) is not tied to a currency: it h
   const i = await reserve(s, 'o-inr-7', 30000, 'INR');
   assert.ok(i.body.credit_applied > 0, JSON.stringify(i.body));
 });
+
+// Fix 0.5.1 (UAT money fix F1): the game-pay paths pass the game's currency, so credits pay only a game in their own currency.
+// (Numbered CS9/CS10 and CS11/CS12 because CS7 and CS8 already exist in this file.)
+import { setup as setupWorld } from './helpers.js';
+const GAME = { order_ref: 'GCS', email: 'a@x.com', product: 'tambola', item: 'game_standard' };
+async function gameWorld() {
+  const s = await setupWorld();
+  await s.admin.put('/v1/admin/catalogue', { product: 'tambola', item: 'game_standard', credits: 3400 });
+  return s;
+}
+const lotRemaining = async (s, id) => (await s.db.first('SELECT remaining FROM lot WHERE source_ref = ?', id)).remaining;
+
+test('CS9: US$43 credit + INR game start -> stays unpaid, the USD lot is untouched; quote says short', async () => {
+  const s = await gameWorld();
+  await buy(s.api, 'a@x.com', 4300, 'pay-usd-cs9');
+  const q = (await s.read.get('/v1/game_pay/quote?order_ref=GCS&email=a@x.com&product=tambola&item=game_standard&currency=INR')).body;
+  assert.equal(q.can_pay_now, false);
+  assert.equal(q.short_by, 3400);
+  const r = await s.api.post('/v1/game_pay/start', { ...GAME, currency: 'INR' });
+  assert.notEqual(r.body.status, 'paid', JSON.stringify(r.body));
+  assert.equal(await lotRemaining(s, 'pay-usd-cs9'), 4300);
+  assert.equal((await s.db.first('SELECT COUNT(*) n FROM hold')).n, 0);
+});
+
+test('CS10: INR credit + INR game -> paid, the INR lot is spent', async () => {
+  const s = await gameWorld();
+  await buy(s.api, 'a@x.com', 4300, 'pay-inr-cs10');
+  await s.db.run("UPDATE lot SET currency = 'INR' WHERE source_ref = 'pay-inr-cs10'");
+  const r = await s.api.post('/v1/game_pay/start', { ...GAME, currency: 'INR' });
+  assert.equal(r.body.status, 'paid', JSON.stringify(r.body));
+  assert.equal(await lotRemaining(s, 'pay-inr-cs10'), 900);
+});
+
+test('CS11 (mirror): INR credit + US$ game start -> stays unpaid, the INR lot is untouched', async () => {
+  const s = await gameWorld();
+  await buy(s.api, 'a@x.com', 4300, 'pay-inr-cs11');
+  await s.db.run("UPDATE lot SET currency = 'INR' WHERE source_ref = 'pay-inr-cs11'");
+  const r = await s.api.post('/v1/game_pay/start', { ...GAME, currency: 'USD' });
+  assert.notEqual(r.body.status, 'paid', JSON.stringify(r.body));
+  assert.equal(await lotRemaining(s, 'pay-inr-cs11'), 4300);
+});
+
+test('CS12 (mirror): US$ credit + US$ game -> paid', async () => {
+  const s = await gameWorld();
+  await buy(s.api, 'a@x.com', 4300, 'pay-usd-cs12');
+  const r = await s.api.post('/v1/game_pay/start', { ...GAME, currency: 'USD' });
+  assert.equal(r.body.status, 'paid', JSON.stringify(r.body));
+  assert.equal(await lotRemaining(s, 'pay-usd-cs12'), 900);
+});

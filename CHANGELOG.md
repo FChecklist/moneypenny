@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 - 2026-12-06 (game-pay spends only credits of the game's own currency; UAT money fix F1; not deployed)
+Bug (UAT trace money-oddities-trace F1): the 0.5.0 currency rule was applied in `reserve` but not in the game-pay code, so a US$ credit covered, quoted as enough and PAID an INR game (and an INR credit a US$ game); a pay link said `nothing_due` for a game a US$ credit could not legally pay.
+- `src/gamepay.js`: `usableCredits(..., cur)` in `openOrder`, `gameQuote` and `linkInfo`; `trySettle` takes `currency` and passes it to `reserveItem` (`gameStart` passes the request currency, `settleForOrder` the order currency; `settleOpen` and any other caller fall back to the game's latest paid order currency, else the base currency INR). A credit is valid only in its own currency (365 days); never converted.
+- No change to prices, fx, the quote endpoint shape, ledger shapes or webhook code.
+- Tests: `test/currency-spend.test.js` CS9-CS12 (CS7/CS8 already existed): US$43 credit + INR game stays unpaid with the USD lot untouched; INR credit + INR game paid; mirrors for US$. `GQ2` and `GL3` (`test/gamepay.test.js`) encoded the bug and now expect a US$ credit NOT to cover an INR game (and the INR credit to); the other game-pay tests buy INR credits (`buyInr`) for their INR games.
+
 ## 0.5.0 - 2026-12-06 (INR and US$ from one price table; not deployed)
 Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (India) and US$ (rest of world); the one price list is housie common.js `TB.PACKS`; no fx for amounts; refunds return in the currency paid.
 - `USD_PACKS` (src/settings.js): the fixed US$ price in cents of the eight table packs (3,400 credits = US$34 ... 42,100 = US$421). `priceMinor` uses it for USD, so a US$ pack is never priced from the exchange rate and a USD order works while the rate is stale. A USD pack order is stored with `fixed_price = 1`.
