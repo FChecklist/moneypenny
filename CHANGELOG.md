@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2 - 2026-12-07 (US$ orders go through the IT Services rail; bug R25)
+Bug R25: `src/itservices-rail.js` `createOrder` threw `its_inr_only` for any non-INR order before calling IT Services, so every US$ payment console -> Moneypenny -> IT Services -> Razorpay failed (console showed 'Payment is not available just now'). IT Services 0.3.0 sells US$ packs (cents, no GST). The guard is removed; the check that the amount and currency IT Services echoes equal what was asked (`its_amount_mismatch`) stays.
+- Tests: `test/itservices-contract.test.js` IC6 (US$ pack order accepted, cents, currency USD; wrong US$ price refused) and IC6b (echoed amount or currency differs -> failed, no payframe); `test/fake-itservices.js` now holds IT Services 0.3.0's US$ pack list.
+
 ## 0.5.1 - 2026-12-06 (game-pay spends only credits of the game's own currency; UAT money fix F1; not deployed)
 Bug (UAT trace money-oddities-trace F1): the 0.5.0 currency rule was applied in `reserve` but not in the game-pay code, so a US$ credit covered, quoted as enough and PAID an INR game (and an INR credit a US$ game); a pay link said `nothing_due` for a game a US$ credit could not legally pay.
 - `src/gamepay.js`: `usableCredits(..., cur)` in `openOrder`, `gameQuote` and `linkInfo`; `trySettle` takes `currency` and passes it to `reserveItem` (`gameStart` passes the request currency, `settleForOrder` the order currency; `settleOpen` and any other caller fall back to the game's latest paid order currency, else the base currency INR). A credit is valid only in its own currency (365 days); never converted.
