@@ -9,6 +9,8 @@ import { createApp, ROUTES } from '../src/api.js';
 import { seedDemo } from '../src/seed.js';
 import { keySecret } from '../src/auth.js';
 import { stubRail, unconfiguredRail, railContract } from '../src/rail.js';
+import { itServicesRail, railFromEnv } from '../src/itservices-rail.js';
+import { fakeItServices, MNP_HOST } from './fake-itservices.js';
 import { verifyChain, verifyBalances } from '../src/ledger.js';
 import { redact } from '../src/util.js';
 
@@ -173,7 +175,7 @@ test('G7. whole numbers only: floats, text, negatives and huge numbers are refus
 });
 
 test('G8. money code has no float helpers: the only parseFloat/toFixed are display text', () => {
-  const allowedToFixed = { 'src/gate.js': 3, 'src/settings.js': 1, 'src/fx.js': 1 }; // quote text, "US$12.34" text, a note about a rate move
+  const allowedToFixed = { 'src/gate.js': 2, 'src/settings.js': 1, 'src/fx.js': 1, 'src/gamepay.js': 1 }; // quote text, "US$12.34" text (twice), a note about a rate move
   for (const f of readdirSync(new URL('../src', import.meta.url))) {
     if (!f.endsWith('.js') || f === 'migrations.gen.js') continue;
     const text = readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
@@ -298,15 +300,28 @@ test('G15. the payment-rail contract: the stub passes; a rail that makes a secon
   assert.match((await railContract(unconfiguredRail)).join(' '), /./); // the "not configured" rail is not a rail
 });
 
-test('G16. dark by default: the deployed Worker wiring has no payment side, so no money route can start', async () => {
+test('G16. dark unless all three IT Services settings are set: the Worker takes its rail from railFromEnv, and any missing setting gives the refusing rail', async () => {
   const worker = readFileSync(new URL('../src/worker.js', import.meta.url), 'utf8');
-  assert.match(worker, /rail: unconfiguredRail/);
+  assert.match(worker, /rail: railFromEnv\(env\)/);
+  assert.doesNotMatch(worker, /rail: stubRail/); // the pretend rail must never be what a deployed Worker uses
+  const full = { ITS_BASE_URL: 'https://its.example.com', ITS_SITE: 'site.example.com', ITS_SITE_KEY: 'k'.repeat(20) };
+  assert.equal(railFromEnv(full).name, 'it_services');
+  for (const drop of Object.keys(full)) assert.equal(railFromEnv({ ...full, [drop]: '' }).name, 'not_configured', drop);
   const s = await setup();
-  s.app.rail = unconfiguredRail;
+  s.app.rail = railFromEnv({});
   const r = await s.api.post('/v1/buy_credits', { email: 'a@example.com', credits: 500, order_ref: 'o-dark', currency: 'USD' });
   assert.equal(r.status, 503);
   assert.equal(r.body.error.code, 'rail_not_configured');
   assert.equal((await s.db.first('SELECT COUNT(*) n FROM purchase_order')).n, 0);
+});
+
+test('G22. the real IT Services adapter keeps the rail contract (tested against the stand-in, no real call)', async () => {
+  const fake = fakeItServices();
+  const rail = itServicesRail({ baseUrl: 'https://its.example.com', site: MNP_HOST, siteKey: fake.siteKey, fetchImpl: fake.fetch });
+  assert.deepEqual(await railContract(rail, { order: { amount_minor: 239900, currency: 'INR', credits: 3400, payer_email: 'payer@example.com' } }), []);
+  // a wrong key is not a rail that is ok
+  const wrong = itServicesRail({ baseUrl: 'https://its.example.com', site: MNP_HOST, siteKey: 'x'.repeat(20), fetchImpl: fake.fetch });
+  assert.match((await railContract(wrong, { order: { amount_minor: 239900, currency: 'INR', credits: 3400, payer_email: 'payer@example.com' } })).join(' '), /not ok|failed/);
 });
 
 test('G17. pack prices are whole paise: a fraction, a text or an odd key is refused', async () => {

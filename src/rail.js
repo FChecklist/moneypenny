@@ -44,10 +44,10 @@ export const unconfiguredRail = {
  * it returns the list of broken promises (empty = good). A repeat of createOrder with the same order_id MUST return the same order,
  * because Moneypenny repeats the call after a timeout, a restart or a requeue.
  */
-export async function railContract(rail, { timeoutMs = 4000 } = {}) {
+export async function railContract(rail, { timeoutMs = 4000, order: base = { amount_minor: 100, currency: 'INR', credits: 100 } } = {}) {
   const bad = [];
   const slow = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('too long')), timeoutMs))]);
-  const order = (id) => ({ order_id: id, order_ref: `REF-${id}`, amount_minor: 100, currency: 'INR', credits: 100 });
+  const order = (id) => ({ order_id: id, order_ref: `REF-${id}`, ...base }); // base: a real rail may only accept its own listed packs, so a caller can pass one
   try {
     const h = await slow(rail.health());
     if (!h || typeof h.ok !== 'boolean') bad.push('health() must return { ok: true or false }');
