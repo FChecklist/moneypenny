@@ -14,11 +14,12 @@ import { keySecret } from '../src/auth.js';
 export const MNP_HOST = 'moneypenny.corporatetambola.com';
 export const DEFAULT_PACKS = { 3400: 239900, 5100: 349900, 6700: 469900, 8400: 589900, 10100: 709900, 16900: 1179900, 25300: 1769900, 42100: 2949900 };
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[A-Za-z]{2,24}$/;
+export const DEFAULT_PACKS_USD = { 3400: 3400, 5100: 5100, 6700: 6700, 8400: 8400, 10100: 10100, 16900: 16900, 25300: 25300, 42100: 42100 }; // IT Services 0.3.0 DEFAULT_PACKS_USD (cents)
 const rid = () => randomBytes(9).toString('hex');
 
 const reply = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 
-export function fakeItServices({ packs = DEFAULT_PACKS, razorpayReady = true } = {}) {
+export function fakeItServices({ packs = DEFAULT_PACKS, packsUsd = DEFAULT_PACKS_USD, razorpayReady = true } = {}) {
   const siteKey = randomBytes(24).toString('hex'); // random per run: no secret in code
   const razorpaySecret = randomBytes(16).toString('hex');
   const f = {
@@ -58,9 +59,9 @@ export function fakeItServices({ packs = DEFAULT_PACKS, razorpayReady = true } =
       if (!Number.isInteger(credits) || credits < 1 || credits > 1_000_000_000) return reply({ error: 'bad credits' }, 400);
       if (!Number.isInteger(amount) || amount < 100 || amount > 500_000_000) return reply({ error: 'bad amount' }, 400);
       if (cur !== 'INR' && cur !== 'USD') return reply({ error: 'bad currency' }, 400);
-      const list = f.packs;
+      const list = cur === 'USD' ? packsUsd : f.packs;
       if (!Object.prototype.hasOwnProperty.call(list, String(credits))) return reply({ error: 'unknown credit pack' }, 400);
-      if (cur !== 'INR' || list[String(credits)] !== amount) return reply({ error: 'amount does not match the pack price' }, 400);
+      if (list[String(credits)] !== amount) return reply({ error: 'amount does not match the pack price' }, 400);
       const ref = String(b.payment_ref ?? '');
       if (!/^[A-Za-z0-9_-]{1,60}$/.test(ref)) return reply({ error: 'bad payment_ref' }, 400);
       const payer = String(b.payer_email ?? '').trim().toLowerCase();

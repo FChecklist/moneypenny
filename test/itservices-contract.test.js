@@ -14,8 +14,8 @@ const src = (r) => ({ name: 't', async fetch() { return { rates: { INR: r } }; }
 const ORG = 'org@example.com';
 const BASE = 'https://its.example.test';
 
-async function world({ packs, site = MNP_HOST, siteKey, razorpayReady, inrPacks = { 3400: 239900, 5100: 349900 } } = {}) {
-  const its = fakeItServices({ ...(packs ? { packs } : {}), ...(razorpayReady === undefined ? {} : { razorpayReady }) });
+async function world({ packs, packsUsd, site = MNP_HOST, siteKey, razorpayReady, inrPacks = { 3400: 239900, 5100: 349900 } } = {}) {
+  const its = fakeItServices({ ...(packs ? { packs } : {}), ...(packsUsd ? { packsUsd } : {}), ...(razorpayReady === undefined ? {} : { razorpayReady }) });
   await its.ready;
   const s = await setup();
   s.app.rail = itServicesRail({ baseUrl: BASE, site, siteKey: siteKey ?? its.siteKey, fetchImpl: its.fetch, now: () => s.clock.t });
@@ -98,11 +98,19 @@ test('IC5: a pack that is not on the IT Services price list is refused (400); a 
   assert.equal(b.its.orders.size, 0);
 });
 
-test('IC6: USD is never sent (IT Services sells credit packs in INR only): the order fails before any call', async () => {
+test('IC6: a US$ pack order goes to IT Services in cents with currency USD and is accepted; a wrong amount still fails', async () => {
   const { s, its } = await world();
-  const r = await s.api.post('/v1/buy_credits', { email: ORG, credits: 100, currency: 'USD', order_ref: 'usd1', product: 'tambola' });
-  assert.equal(r.body.status, 'failed');
-  assert.equal(its.calls.filter((c) => c.path === '/api/pay/credit-order').length, 0);
+  const r = await start(s, { currency: 'USD', order_ref: 'U1' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.order.status, 'awaiting_payment', JSON.stringify(r.body));
+  const call = its.calls.find((c) => c.path === '/api/pay/credit-order');
+  assert.equal(call.body.currency, 'USD');
+  assert.equal(call.body.credits, 3400);
+  assert.equal(call.body.amount_minor, 3400); // US$34.00 in cents, no GST
+  assert.equal(r.body.order.payframe.currency, 'USD');
+  assert.equal(r.body.order.payframe.amount, 3400);
+  const bad = await world({ packsUsd: { 3400: 3500 } }); // IT Services lists another US$ price: refused, never shown to a payer
+  assert.equal((await start(bad.s, { currency: 'USD' })).body.order.status, 'failed');
 });
 
 test('IC7: IT Services down or not configured over there: the order waits and is retried (not lost); a later run completes it', async () => {

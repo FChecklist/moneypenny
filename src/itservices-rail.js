@@ -46,12 +46,7 @@ export function itServicesRail({ baseUrl, site, siteKey, fetchImpl = fetch, name
     name: 'it_services',
     // must be safe to call twice with the same order_id: IT Services returns the same Razorpay order for the same payment_ref
     async createOrder(o) {
-      if (o.currency !== 'INR') { // IT Services sells credit packs in INR only; do not send what it will refuse
-        const e = new Error('its_inr_only');
-        e.code = 'its_inr_only';
-        e.permanent = true;
-        throw e;
-      }
+      // IT Services 0.3.0 sells packs in INR and US$ (cents, no GST); the amount/currency it echoes is checked below
       const d = await call('/api/pay/credit-order', { payment_ref: o.order_id, mp_order_ref: o.order_ref, credits: o.credits, amount_minor: o.amount_minor, currency: o.currency, payer_email: o.payer_email, game_id: o.game_ref ?? undefined });
       if (typeof d.orderId !== 'string' || typeof d.keyId !== 'string') throw new Error('its_bad_answer');
       // what IT Services opened must be what we asked for: a different amount or currency is never shown to a payer
