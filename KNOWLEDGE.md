@@ -16,3 +16,6 @@
 
 ## Game pay spends one currency (6 Dec 2026, v0.5.1)
 - A credit is valid only in the currency it was paid in. Every game-pay path (`quote`, `start`, `link` view, settle after an order) counts and spends only lots of the game's currency (`gamepay.js` passes it to `usableCredits` / `reserveItem`). A US$ credit never covers or pays an INR game, an INR credit never a US$ game; the game then stays unpaid and the normal buy step is offered. Tests CS9-CS12.
+
+## US$ through the IT Services rail (7 Dec 2026, v0.5.2)
+- `createOrder` in src/itservices-rail.js no longer refuses non-INR: IT Services 0.3.0 sells US$ packs (cents, no GST). The echo check (`its_amount_mismatch`) stays. Live 0.5.2 = Worker 8d40df9c-ee4f-4420-adfd-925666b8c4dc, rollback d72fc8e2-bf20-4525-94e3-0111ea2ed452 (0.5.1). US$ was broken on live before 0.5.1 as well (0.5.0 and 0.5.1 carried the same throw).
