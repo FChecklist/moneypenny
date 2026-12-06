@@ -13,3 +13,6 @@
 - Lot ends are inclusive since 0.4.2: live while `expires_at >= now`, swept when `expires_at < now` (spend.js, wallet.js, convert.js, reconcile.js). So a returned lot is usable through 23:59:59.999 IST.
 - Moneypenny is called live on https://moneypenny.raajat-agarwal.workers.dev (the custom domain gives server calls a Cloudflare 403). `wrangler.toml` must keep `workers_dev = true`; `test/wrangler-config.test.js` guards it.
 - "Complete payment" = the hold is captured: capture refuses a hold whose cash part is not covered by a noted payment (422 `underpaid` / 402 `payment_not_verified`), so an unpaid or partly paid order can never be returned.
+
+## Game pay spends one currency (6 Dec 2026, v0.5.1)
+- A credit is valid only in the currency it was paid in. Every game-pay path (`quote`, `start`, `link` view, settle after an order) counts and spends only lots of the game's currency (`gamepay.js` passes it to `usableCredits` / `reserveItem`). A US$ credit never covers or pays an INR game, an INR credit never a US$ game; the game then stays unpaid and the normal buy step is offered. Tests CS9-CS12.

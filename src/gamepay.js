@@ -90,7 +90,7 @@ async function markPaid(ctx, g, holdId, { paymentRef = null, source = null } = {
  * Pays the game from the organizer's credits, now: reserve then capture inside this one transaction.
  * Returns {paid:true} or {paid:false, reason, ...}. Never throws for a business reason, so credits that just arrived stay.
  */
-export async function trySettle(ctx, g0, { source = null, paymentRef = null } = {}) {
+export async function trySettle(ctx, g0, { source = null, paymentRef = null, currency = null } = {}) {
   const g = (await loadGame(ctx, g0.game_ref)) ?? g0;
   if (g.status === 'paid') return { paid: true, already: true, hold_id: g.hold_id };
   const acc = await accountOf(ctx, g.account_id);
@@ -100,9 +100,11 @@ export async function trySettle(ctx, g0, { source = null, paymentRef = null } = 
   if (!cat) return toReview(ctx, g, 'no_item');
   // Never charge a price the person was not shown: if the list moved, the credits wait on the account and the console re-quotes.
   if (cat.credits !== g.credits) return stayOpen(ctx, g, 'price_changed', { price_credits: cat.credits });
+  // A credit is valid only in the currency it was paid in: the game's currency is the call's, else its latest paid order's, else the base one.
+  const spendCur = currency ?? (await ctx.db.first("SELECT currency FROM purchase_order WHERE tenant_id = ? AND game_ref = ? AND status = 'paid' ORDER BY updated_at DESC LIMIT 1", ctx.tenantId, g.game_ref))?.currency ?? (await getSettings(ctx)).base_currency;
   let held;
   try {
-    held = await reserveItem(ctx, { email: acc.email_norm, product: g.product, item: g.item, order_ref: holdRef(g.game_ref), credits: g.credits });
+    held = await reserveItem(ctx, { currency: spendCur, email: acc.email_norm, product: g.product, item: g.item, order_ref: holdRef(g.game_ref), credits: g.credits });
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
     if (e.code === 'insufficient_credits') return stayOpen(ctx, g, 'insufficient_credits', { short_by: e.extra.short_by });
@@ -127,7 +129,7 @@ export async function settleForOrder(ctx, order) {
   const g = await loadGame(ctx, order.game_ref);
   if (!g) return null;
   if (g.status === 'paid') return { order_ref: g.game_ref, paid: true, already_paid: true }; // a second payment: its credits stay on the account, the game is never charged twice
-  const r = await trySettle(ctx, g, { source: order.payer_email ? 'paylink' : 'console', paymentRef: order.payment_ref ?? null });
+  const r = await trySettle(ctx, g, { source: order.payer_email ? 'paylink' : 'console', paymentRef: order.payment_ref ?? null, currency: order.currency ?? null });
   return { order_ref: g.game_ref, paid: r.paid, ...(r.reason ? { reason: r.reason } : {}) };
 }
 
@@ -148,7 +150,7 @@ async function openOrder(ctx, g, acc, { currency = null, payer = null } = {}) {
   const s = await getSettings(ctx);
   const cur = currency ?? s.base_currency;
   if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
-  const { have } = await usableCredits(ctx, s, acc, g.credits);
+  const { have } = await usableCredits(ctx, s, acc, g.credits, cur);
   const short = g.credits - have;
   if (short <= 0) return null;
   const pack = packFor(s, short);
@@ -183,12 +185,12 @@ export async function gameQuote(ctx, q) {
   const s = await getSettings(ctx);
   const cat = await catalogueItem(ctx, product, item);
   const acc = await findAccount(ctx, email);
-  const { have } = await usableCredits(ctx, s, acc, cat.credits);
+  const cur = q.get('currency') ?? s.base_currency;
+  if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
+  const { have } = await usableCredits(ctx, s, acc, cat.credits, cur);
   const short = g?.status === 'paid' ? 0 : cat.credits - have;
   const price = await quote(ctx, cat.credits);
   const bal = await getBalance(ctx, email);
-  const cur = q.get('currency') ?? s.base_currency;
-  if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const pack = short > 0 ? packFor(s, short) : null;
   const packPriceMinor = pack ? (await quote(ctx, pack)) : null;
   return {
@@ -223,7 +225,7 @@ export async function gameStart(ctx, b) {
     await ctx.db.run("INSERT INTO game_pay (tenant_id, game_ref, account_id, product, item, credits, status, source, created_at, updated_at) VALUES (?,?,?,?,?,?,'open','console',?,?)", ctx.tenantId, gameRef, acc.id, product, item, cat.credits, now, now);
     g = await loadGame(ctx, gameRef);
   }
-  const r = await trySettle(ctx, g, { source: 'console' });
+  const r = await trySettle(ctx, g, { source: 'console', currency: b.currency ?? null });
   if (!r.paid && r.reason === 'insufficient_credits') {
     await openOrder(ctx, g, acc, { currency: b.currency ?? null });
   }
@@ -332,7 +334,7 @@ export async function linkInfo(ctx, q) {
   const acc = await accountOf(ctx, g.account_id);
   const cat = await catalogueItem(ctx, g.product, g.item);
   if (cat.credits !== g.credits) return { status: 'price_changed', order_ref: g.game_ref, product: g.product, item: g.item };
-  const { have } = await usableCredits(ctx, s, acc, g.credits);
+  const { have } = await usableCredits(ctx, s, acc, g.credits, cur);
   const short = g.credits - have;
   if (short <= 0) return { status: 'nothing_due', order_ref: g.game_ref, product: g.product, item: g.item };
   const pack = packFor(s, short);

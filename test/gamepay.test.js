@@ -12,6 +12,12 @@ import { itServicesRail } from '../src/itservices-rail.js';
 const DAY0 = utcDayStart(T0);
 const src = (r) => ({ name: 't', async fetch() { return { rates: { INR: r } }; } });
 const ORG = 'org@example.com';
+/** Credits bought in INR (the game's currency): a US$ credit never pays an INR game (owner rule 6 Dec 2026). */
+async function buyInr(s, email, credits, ref) {
+  const r = await buy(s.api, email, credits, ref);
+  await s.db.run("UPDATE lot SET currency = 'INR' WHERE source_ref = ?", ref);
+  return r;
+}
 const PAYEE = 'host@example.org';
 
 /** A stand-in for IT Services + Razorpay. createOrder is idempotent by order_id. */
@@ -89,7 +95,11 @@ test('GQ1: the quote gives cost, balance, what is still to buy and the covering 
 
 test('GQ2: a part-funded organizer is asked for the smallest pack that covers the gap', async () => {
   const { s } = await world();
-  await buy(s.api, ORG, 3000, 'pay_pre1');
+  await buy(s.api, ORG, 3000, 'pay_pre1'); // US$ credit: valid only in US$, so it counts for nothing on an INR quote
+  const usd = (await s.read.get(`/v1/game_pay/quote?order_ref=G1&email=${ORG}&product=tambola&item=game_standard`)).body;
+  assert.equal(usd.short_by, 3400);
+  assert.equal(usd.can_pay_now, false);
+  await s.db.run("UPDATE lot SET currency = 'INR' WHERE source_ref = 'pay_pre1'"); // now the same credits are INR credits
   const q = (await s.read.get(`/v1/game_pay/quote?order_ref=G1&email=${ORG}&product=tambola&item=game_standard`)).body;
   assert.equal(q.balance, 3000);
   assert.equal(q.short_by, 400);
@@ -101,7 +111,7 @@ test('GQ2: a part-funded organizer is asked for the smallest pack that covers th
 // ---- paying from credits ----
 test('GP1: enough credits: ONE call pays the game, nothing is left in a hold, the game is told once', async () => {
   const { s } = await world();
-  await buy(s.api, ORG, 5000, 'pay_pre1');
+  await buyInr(s, ORG, 5000, 'pay_pre1');
   const r = await start(s);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.paid, true);
@@ -121,7 +131,7 @@ test('GP1: enough credits: ONE call pays the game, nothing is left in a hold, th
 
 test('GP2: asking again (same game, other idempotency key) never charges twice; another person cannot take the game id', async () => {
   const { s } = await world();
-  await buy(s.api, ORG, 9000, 'pay_pre1');
+  await buyInr(s, ORG, 9000, 'pay_pre1');
   await start(s);
   const again = await start(s);
   assert.equal(again.body.paid, true);
@@ -135,7 +145,7 @@ test('GP2: asking again (same game, other idempotency key) never charges twice; 
 
 test('GP3: the price shown must be the price charged', async () => {
   const { s } = await world();
-  await buy(s.api, ORG, 5000, 'pay_pre1');
+  await buyInr(s, ORG, 5000, 'pay_pre1');
   const r = await start(s, { credits: 3300 });
   assert.equal(r.status, 409);
   assert.equal(r.body.error.code, 'price_changed');
@@ -341,7 +351,7 @@ test('GF3: the price moved while the buyer was paying: the credits wait, the gam
 
 test('GF4: a hold left behind by an old attempt that ran out is given back, then the game is paid once; a fresh one is reused', async () => {
   const { s } = await world();
-  await buy(s.api, ORG, 9000, 'pay_pre1');
+  await buyInr(s, ORG, 9000, 'pay_pre1');
   const old = await s.api.post('/v1/spend/reserve_item', { email: ORG, product: 'tambola', item: 'game_standard', order_ref: 'game:G1' });
   assert.equal(old.status, 200);
   assert.equal(await balance(s), 5600); // 3400 sits in the old hold
@@ -354,7 +364,7 @@ test('GF4: a hold left behind by an old attempt that ran out is given back, then
   await ledgerOk(s);
   // a hold that is still fresh is the SAME hold: no double hold, no double charge
   const w = await world();
-  await buy(w.s.api, ORG, 9000, 'pay_pre2');
+  await buyInr(w.s, ORG, 9000, 'pay_pre2');
   const fresh = await w.s.api.post('/v1/spend/reserve_item', { email: ORG, product: 'tambola', item: 'game_standard', order_ref: 'game:G1' });
   const go = await start(w.s);
   assert.equal(go.body.hold_id, fresh.body.hold_id);
@@ -418,7 +428,7 @@ test('GF7: more credits to buy than any pack covers: refused clearly, nothing op
 test('GE1: the game receives a signed game.paid event whose id never changes, however often it is delivered', async () => {
   const { s } = await world();
   const hook = await s.admin.post('/v1/admin/webhooks', { url: 'https://game.example.com/hook' });
-  await buy(s.api, ORG, 5000, 'pay_pre1');
+  await buyInr(s, ORG, 5000, 'pay_pre1');
   await start(s);
   const sent = [];
   const ctx = { ...s.ctx(), master: s.master };
@@ -504,7 +514,9 @@ test('GL3: the token is shown once and never stored; one live link per game; exp
   s.clock.t += 73 * HOUR; // paylink_hours is 72
   assert.equal((await s.api.get(`/v1/game_pay/link?token=${second.body.token}`)).status, 410);
   const fresh = await link(s);
-  await buy(s.api, ORG, 9000, 'pay_pre1');
+  await buy(s.api, ORG, 9000, 'pay_pre1'); // US$ credit: does NOT cover this INR link
+  assert.equal((await s.api.get(`/v1/game_pay/link?token=${fresh.body.token}`)).body.status, 'open');
+  await s.db.run("UPDATE lot SET currency = 'INR' WHERE source_ref = 'pay_pre1'"); // an INR credit does
   assert.equal((await s.api.get(`/v1/game_pay/link?token=${fresh.body.token}`)).body.status, 'nothing_due');
   assert.equal((await s.api.post('/v1/game_pay/link/start', { token: fresh.body.token, payer_email: PAYEE })).body.error.code, 'nothing_due');
 });

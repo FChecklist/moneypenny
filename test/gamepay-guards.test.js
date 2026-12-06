@@ -8,6 +8,12 @@ import { trySettle } from '../src/gamepay.js';
 
 const DAY0 = utcDayStart(T0);
 const ORG = 'org@example.com';
+/** Credits bought in INR (the game's currency): a US$ credit never pays an INR game (owner rule 6 Dec 2026). */
+async function buyInr(s, email, credits, ref) {
+  const r = await buy(s.api, email, credits, ref);
+  await s.db.run("UPDATE lot SET currency = 'INR' WHERE source_ref = ?", ref);
+  return r;
+}
 const src = (r) => ({ name: 't', async fetch() { return { rates: { INR: r } }; } });
 
 function fakeIts() {
@@ -51,7 +57,7 @@ const held = (s) => count(s, "SELECT COUNT(*) n FROM hold WHERE status = 'held'"
 const paidEvents = (s) => count(s, "SELECT COUNT(*) n FROM outbox WHERE type = 'game.paid'");
 const balance = async (s) => (await s.read.get(`/v1/balance?email=${ORG}`)).body.balance;
 const push = (s, b, payRef, extra = {}) => s.pay.post('/v1/game_pay/payment_confirmed', { order_id: b.order.order_id, payment_ref: payRef, paid_minor: 239900, currency: 'INR', payer_email: ORG, ...extra });
-async function paidGame(s) { await buy(s.api, ORG, 5000, 'pay_pre1'); const r = await start(s); assert.equal(r.body.paid, true); }
+async function paidGame(s) { await buyInr(s, ORG, 5000, 'pay_pre1'); const r = await start(s); assert.equal(r.body.paid, true); }
 const direct = (s, fn) => s.db.tx((t) => fn({ ...s.ctx(), db: t }));
 
 test('GG1 (gamepay.js:92): settling a game that is already paid answers "already" and touches nothing', async () => {
@@ -64,9 +70,9 @@ test('GG1 (gamepay.js:92): settling a game that is already paid answers "already
 
 test('GG2 (gamepay.js:106): a hold of this game already captured another way marks the game paid once, without a second charge', async () => {
   const { s } = await world();
-  await buy(s.api, ORG, 3000, 'pay_pre1');
+  await buyInr(s, ORG, 3000, 'pay_pre1');
   assert.equal((await start(s)).body.paid, false); // short: game row exists, still open
-  await buy(s.api, ORG, 400, 'pay_pre2');
+  await buyInr(s, ORG, 400, 'pay_pre2');
   const h = await s.api.post('/v1/spend/reserve_item', { email: ORG, product: 'tambola', item: 'game_standard', order_ref: 'game:G1' });
   assert.equal(h.status, 200, JSON.stringify(h.body));
   const c = await s.api.post('/v1/spend/capture', { hold_id: h.body.hold_id });
@@ -79,7 +85,7 @@ test('GG2 (gamepay.js:106): a hold of this game already captured another way mar
 });
 
 test('GG3 (gamepay.js:82): if the game turns paid under the step (a race), the whole step is undone: no second event, credits not taken', async () => {
-  const { s } = await world(); await buy(s.api, ORG, 5000, 'pay_pre1');
+  const { s } = await world(); await buyInr(s, ORG, 5000, 'pay_pre1');
   await s.db.run("CREATE TRIGGER racer AFTER UPDATE OF status ON hold WHEN NEW.status = 'captured' BEGIN UPDATE game_pay SET status = 'paid' WHERE game_ref = 'G1'; END");
   const r = await start(s);
   await s.db.run('DROP TRIGGER racer');
@@ -161,7 +167,7 @@ test('GG10 (wallet.js:169): credits are never given for more money than the paym
 test('GG11 (gamepay.js:94): a paused account is left completely alone: nothing is swept or changed on it', async () => {
   const { s, its } = await world();
   await s.admin.put('/v1/admin/catalogue', { product: 'tambola', item: 'game_small', credits: 100 });
-  await buy(s.api, ORG, 100, 'pay_pre1');
+  await buyInr(s, ORG, 100, 'pay_pre1');
   const hh = await s.api.post('/v1/spend/reserve_item', { email: ORG, product: 'tambola', item: 'game_small', order_ref: 'other-1' });
   assert.equal(hh.status, 200, JSON.stringify(hh.body));
   const b = (await start(s)).body; its.customerPays('order_1', 'pay_f1');
@@ -173,7 +179,7 @@ test('GG11 (gamepay.js:94): a paused account is left completely alone: nothing i
 });
 
 test('GG12 (gamepay.js:116): if the capture is refused, the hold is given back at once, never left open', async () => {
-  const { s } = await world(); await buy(s.api, ORG, 5000, 'pay_pre1');
+  const { s } = await world(); await buyInr(s, ORG, 5000, 'pay_pre1');
   await s.db.run("CREATE TRIGGER ageing AFTER INSERT ON hold BEGIN UPDATE hold SET expires_at = 1 WHERE id = NEW.id; END"); // the hold is stale by the time it is captured
   const r = await start(s);
   await s.db.run('DROP TRIGGER ageing');
