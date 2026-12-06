@@ -33,7 +33,7 @@
 A second independent PASS on the exact final code is still needed before reporting done.
 
 ## What is deployed
-LIVE (19 Nov 2026): https://moneypenny.corporatetambola.com, Worker `moneypenny`, SQLite Durable Object, code 65b86c8. Public repo FChecklist/moneypenny. Rollback ids: previous version 8f26e747-dfa9-4251-928f-5fa17f1701e5 (no secret); current 5d8ac727-536d-4174-9fa3-52fe6dd96b06 (adds MNP_MASTER_SECRET). Master secret and tenant keys are in C:/Users/Dell/.moneypenny (outside the repo). Live smoke passed incl. rollback on a throw on the real runtime; one test purchase (1000 test credits, smoke@example.com) is in the live ledger. Purchase and AI keys were revoked after the smoke: issue new ones with the signed setup call when the payment side exists. INR is refused until an owner sets a rate. MNP_STATUS_OPTIONAL=1 is on until the Hub status URL is set.
+LIVE (19 Nov 2026): https://moneypenny.corporatetambola.com, Worker `moneypenny`, SQLite Durable Object, code 65b86c8. Public repo FChecklist/moneypenny. Rollback ids: previous version 8f26e747-dfa9-4251-928f-5fa17f1701e5 (no secret); current 5d8ac727-536d-4174-9fa3-52fe6dd96b06 (adds MNP_MASTER_SECRET). Master secret and tenant keys are kept outside the repo (owner's machine). Live smoke passed incl. rollback on a throw on the real runtime; one test purchase (1000 test credits, smoke@example.com) is in the live ledger. Purchase and AI keys were revoked after the smoke: issue new ones with the signed setup call when the payment side exists. INR is refused until an owner sets a rate. MNP_STATUS_OPTIONAL=1 is on until the Hub status URL is set.
 
 ## What waits on whom
 - Steps 4-8 (public repo FChecklist/moneypenny after a secret scan, push, Cloudflare deploy, DNS Moneypenny.corporatetambola.com, live smoke, register code MNP) wait for the owner to confirm directly in the Moneypenny session. Relayed quotes through BOSS were not accepted as that confirmation.
@@ -51,6 +51,9 @@ Rail call inside the transaction in `buy_credits`; no cron or webhook sender; fi
 
 ## Change after the audited deploy (19 Nov 2026, NOT deployed)
 F1 fix: setting `inr_packs` gives a listed INR pack a fixed price (no margin, no daily-rate change); `purchase_order.fixed_price` (migration 0004) stops a late payment being re-priced. Code differs from the audited 65b86c8: needs two fresh independent PASSes before any redeploy.
+
+## 6 Dec 2026: go-live preparation joined with 0.5.0 (v0.6.0, NOT deployed, PR 2)
+`docs/GO-LIVE.md` (rewritten 6 Dec to match what is live) has the flag rule, what is still open before customers, rollback and daily checks; the exact wiring, secret names, deploy order and the ₹1 test are in `docs/GO-LIVE-PAID-PATH.md`. Added in code: forged calls refused before the single writer, redacted error logs, 30-second health cache, `railContract` (run against the real IT Services adapter in test G22), `npm run guards`. Open before customers: the payment-side call inside the database transaction, the name-only webhook address check, nothing scheduled. The two flags are not visible from this repo. Moneypenny Chat does not exist in this repo. Numbers 0.2.0 to 0.2.2 and 0.3.0 used on the branch earlier were never released. Needs two independent PASS audits on the exact SHA before any deploy.
 
 ## Step 2 (27 Nov 2026, v0.2.0, NOT deployed, local commit on branch feat/price-block-fx-2026-11-27)
 Real FX sources (er-api, fawaz fallback) in src/fx-sources.js, fx_max_age_hours 24 (migration 0005), INR refused on a stub rate (503 rate_source_not_configured), quote and buy_credits carry rate_source / rate_as_of / rate_attribution / rate_lock_minutes / price_note_en. Not built: a scheduled job that calls refreshRates in the Worker.

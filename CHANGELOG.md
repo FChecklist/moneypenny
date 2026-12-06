@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 - 2026-12-06 (go-live preparation, joined with 0.5.0; not deployed)
+Plain notes. No money rule changed. Nothing deployed, no flag changed.
+- A forged or unsigned call is now refused before it can queue on the one writer, so it cannot sit in front of real payments.
+- Internal-error logs no longer carry e-mail addresses or long secret-like text.
+- The open health page asks the payment side at most once every 30 seconds.
+- New check for any real payment adapter (`railContract`); a test runs the real IT Services adapter through it against the stand-in.
+- New `npm run guards` (about two minutes): removes each listed safety guard in a throw-away copy and demands that a test fails. It runs in CI.
+- `docs/GO-LIVE.md` rewritten to match what is live: the flag rule, what is still open before customers (the payment-side call inside the database transaction, the name-only webhook address check, nothing scheduled), rollback, daily checks.
+- New tests: `test/golive.test.js` (G1 to G22) and `test/rs1-chain.test.js` (the one-rupee chain on the stand-in, using `inr_test_pack`).
+- Version files: `version.json` (new), `package.json`, `CHANGELOG.md`, `KNOWLEDGE.md`.
+- The numbers 0.2.0 to 0.2.2 and 0.3.0 that this work carried on its own branch were never released; they are folded in here.
+
 ## 0.5.0 - 2026-12-06 (INR and US$ from one price table; not deployed)
 Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (India) and US$ (rest of world); the one price list is housie common.js `TB.PACKS`; no fx for amounts; refunds return in the currency paid.
 - `USD_PACKS` (src/settings.js): the fixed US$ price in cents of the eight table packs (3,400 credits = US$34 ... 42,100 = US$421). `priceMinor` uses it for USD, so a US$ pack is never priced from the exchange rate and a USD order works while the rate is stale. A USD pack order is stored with `fixed_price = 1`.
