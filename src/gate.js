@@ -112,8 +112,8 @@ export async function buyCredits(ctx, b, { gameRef = null, payerEmail = null } =
   const cur = b.currency ?? s.base_currency;
   if (cur !== 'INR' && cur !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const fixed = (cur === 'INR' && packPrice(s, credits) != null) || (cur === 'USD' && Object.hasOwn(USD_PACKS, String(credits)));
-  if (cur === 'INR' && s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'rate_source_not_configured', 'Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in USD for now.');
-  if (cur === 'INR' && !fixed && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in USD.');
+  if (cur === 'INR' && s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'rate_source_not_configured', 'Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in US$ for now.');
+  if (cur === 'INR' && !fixed && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in US$.');
   const amount = priceMinor(s, cur, credits);
   // What the invoice will say about the product, the item and the buyer (docs/INVOICE-API.md). A product name that is not in the table is refused now, before any money moves.
   if (b.product != null && !productRow(b.product)) throw new ApiError(400, 'unknown_product', 'That product is not in the invoice product table.');

@@ -374,7 +374,7 @@
     },
     "rate_source_not_configured": {
       "status": 503,
-      "meaning": "Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in USD for now."
+      "meaning": "Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in US$ for now."
     },
     "rate_stale": {
       "status": 503,
