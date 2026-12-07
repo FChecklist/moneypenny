@@ -73,7 +73,7 @@ export async function reserve(ctx, b) {
   const orderMinor = int(b.amount_minor, 'amount_minor', { min: 1, max: 100000000000 });
   const cur = b.currency;
   const orderCredits = creditsFromMinor(s, cur, orderMinor); // also validates currency
-  if (cur === 'INR' && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in USD.');
+  if (cur === 'INR' && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in US$.');
   const none = (reason) => ({ hold_id: null, credit_applied: 0, credit_value_minor: 0, cash_due_minor: orderMinor, reason });
 
   const acc = await findAccount(ctx, b.email);

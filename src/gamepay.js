@@ -341,7 +341,7 @@ export async function linkInfo(ctx, q) {
   if (!pack) throw new ApiError(422, 'no_pack_covers', 'No credit pack covers what is missing.');
   const p = await quote(ctx, pack);
   const amount = cur === 'INR' ? p.inr_minor : p.usd_minor;
-  if (amount == null) throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in USD.');
+  if (amount == null) throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in US$.');
   return { status: 'open', order_ref: g.game_ref, product: g.product, item: g.item, amount_minor: amount, currency: cur, amount_text: fmtMoney(cur, amount), expires_at: l.expires_at };
 }
 

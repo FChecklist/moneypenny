@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 - 2026-12-07 (wording: payers read US$, not the code USD)
+Owner rule: user-facing text says `US$`. Four payer-facing messages said "pay in USD" (the stale exchange-rate and rate-source errors): `src/gamepay.js:344`, `src/gate.js:115-116`, `src/spend.js:76`. Now "pay in US$". Not changed on purpose: currency codes, API fields, the bad_currency catalogue text, the Razorpay payload, and the foreign invoice currency line (`src/invoice/render.js`, owner has not decided).
+- Tests: `test/usd-wording.test.js` (2 tests, both fail on 0.5.2 source).
+
 ## 0.5.2 - 2026-12-07 (US$ orders go through the IT Services rail; bug R25)
 Bug R25: `src/itservices-rail.js` `createOrder` threw `its_inr_only` for any non-INR order before calling IT Services, so every US$ payment console -> Moneypenny -> IT Services -> Razorpay failed (console showed 'Payment is not available just now'). IT Services 0.3.0 sells US$ packs (cents, no GST). The guard is removed; the check that the amount and currency IT Services echoes equal what was asked (`its_amount_mismatch`) stays.
 - Tests: `test/itservices-contract.test.js` IC6 (US$ pack order accepted, cents, currency USD; wrong US$ price refused) and IC6b (echoed amount or currency differs -> failed, no payframe); `test/fake-itservices.js` now holds IT Services 0.3.0's US$ pack list.
