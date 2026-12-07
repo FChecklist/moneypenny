@@ -12,7 +12,7 @@ export { DAY, MIN, HOUR };
 export const T0 = Date.UTC(2026, 10, 17, 9, 0, 0);
 
 /** Fresh in-memory app with a controllable clock and the 'demo' tenant. */
-export async function setup({ other = false, requireRate = false, allowStubRate = false, rail = undefined } = {}) {
+export async function setup({ other = false, requireRate = false, allowStubRate = false, rail = undefined, refundsOn = true } = {}) {
   const db = process.env.MNP_DB === 'do' ? doDb(fakeStorage()) : openDb(); // MNP_DB=do runs the whole suite on the Durable Object adapter
   migrate(db);
   const clock = { t: T0 };
@@ -22,6 +22,9 @@ export async function setup({ other = false, requireRate = false, allowStubRate 
   const demo = await db.tx((t) => seedDemo({ db: t, now, master }));
   let b = null;
   if (other) b = await db.tx((t) => createTenant({ db: t, now, master }, { id: 'tenb', name: 'Other' }));
+  // 0.5.4: the code default of refund_money_enabled is 0 (live has been 0 since 7 Dec 2026). Money-refund tests need it on, so the helper switches it on
+  // (plain SQL, no audit row, so audit counts stay as before). refundsOn: false leaves the shipped default for the default-off test.
+  if (refundsOn) await db.run("UPDATE tenant_setting SET value = '1' WHERE key = 'refund_money_enabled'");
   const mkT = (t) => {
     const c = makeClient(app, clock, t.api);
     c.pay = makeClient(app, clock, t.purchase);
