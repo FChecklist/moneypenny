@@ -1,5 +1,7 @@
 # Moneypenny: state and handover (17 Nov 2026)
 
+> Status line added 7 Dec 2026 (docs only). The text below is the 17 Nov 2026 Phase 0 handover and is history. LIVE now: 0.5.4, Worker version 6e7d502f-af13-4870-a976-3b531c6855d8 (rollback 643d82f3-af8c-4e86-b382-ba18d988be60 = 0.5.3), commit ab16b62, master head eb7af87. See CHANGELOG.md for the per-version live status.
+
 **One line:** Phase 0 is built and tested locally. Nothing is deployed, pushed or registered. Audit 5 (independent) was running when this was written; the final verdict is below once it is in.
 
 ## What is built
@@ -126,7 +128,7 @@ Not tested live (needs keys, owner): authenticated routes, migration 0005 first 
 6. ₹1 live test payment (owner says done earlier; cite the record).
 7. Console flag `PAY_VIA_MONEYPENNY` to 1.
 
-## Returned credits (5 Dec 2026, v0.4.2, NOT deployed, branch mnp-returned-credit-365)
+## Returned credits (5 Dec 2026, v0.4.2, LIVE 5 Dec 2026 as Worker version d4cfe90a, branch mnp-returned-credit-365; status corrected 7 Dec 2026, the heading used to say NOT deployed)
 Owner ruling 5 Dec 2026: a cancelled, fully paid order's credits come back valid to 23:59:59.999 IST on day 365 from the return (`returned_expiry_days`). A lot is now usable through its end moment (inclusive) everywhere. `/v1/refund` answers `expires_at` and `returned_lots`. `wrangler.toml` `workers_dev = true` (the console and IT Services use the workers.dev address). Audits round 1: A PASS, B FAIL (H1 workers_dev); fix round 1 done, re-audit needed before deploy.
 
 ## Paid path (4 Dec 2026, v0.4.1, LIVE since 5 Dec 2026, branch mnp-paid-path)
