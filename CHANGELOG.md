@@ -1,26 +1,26 @@
 # Changelog
 
-## 0.5.4 - 2026-12-07 (code default of refund_money_enabled is now 0; live unchanged)
+## 0.5.4 - 2026-12-07 (code default of refund_money_enabled is now 0; live unchanged; LIVE 7 Dec 2026: Worker version `6e7d502f-af13-4870-a976-3b531c6855d8`, rollback `643d82f3-af8c-4e86-b382-ba18d988be60` = 0.5.3; commit `ab16b62`, PR 13 merge `eb7af87`)
 Owner decision: money refunds are off unless the owner switches them on. The live tenant has had `refund_money_enabled` = 0 since 7 Dec 2026, so live behaviour does not change; this makes the shipped default match (a tenant created from now on starts with money refunds off).
 - `src/settings.js`: `refund_money_enabled` default 1 -> 0. `RULES.md` row updated to match. Nothing else changed.
 - Money refund of a purchase on a default tenant: 403 `refunds_off`. Cancelling a paid order back into credits (`type: order`) is a separate path and still works. The owner can still switch money refunds on with `PUT /v1/admin/settings`.
 - Tests: `test/refund-default-off.test.js` (RF1-RF4, all red with the old default). `test/helpers.js` `setup()` switches the setting on for the existing refund tests (`refundsOn: false` keeps the shipped default).
 
-## 0.5.3 - 2026-12-07 (wording: payers read US$, not the code USD)
+## 0.5.3 - 2026-12-07 (wording: payers read US$, not the code USD; LIVE 7 Dec 2026 11:05 UTC: Worker version `643d82f3-af8c-4e86-b382-ba18d988be60`, rollback `8d40df9c` = 0.5.2; superseded live by 0.5.4)
 Owner rule: user-facing text says `US$`. Four payer-facing messages said "pay in USD" (the stale exchange-rate and rate-source errors): `src/gamepay.js:344`, `src/gate.js:115-116`, `src/spend.js:76`. Now "pay in US$". Not changed on purpose: currency codes, API fields, the bad_currency catalogue text, the Razorpay payload, and the foreign invoice currency line (`src/invoice/render.js`, owner has not decided).
 - Tests: `test/usd-wording.test.js` (2 tests, both fail on 0.5.2 source).
 
-## 0.5.2 - 2026-12-07 (US$ orders go through the IT Services rail; bug R25)
+## 0.5.2 - 2026-12-07 (US$ orders go through the IT Services rail; bug R25; LIVE 7 Dec 2026: Worker version `8d40df9c-ee4f-4420-adfd-925666b8c4dc`, rollback `d72fc8e2` = 0.5.1; superseded live by 0.5.3)
 Bug R25: `src/itservices-rail.js` `createOrder` threw `its_inr_only` for any non-INR order before calling IT Services, so every US$ payment console -> Moneypenny -> IT Services -> Razorpay failed (console showed 'Payment is not available just now'). IT Services 0.3.0 sells US$ packs (cents, no GST). The guard is removed; the check that the amount and currency IT Services echoes equal what was asked (`its_amount_mismatch`) stays.
 - Tests: `test/itservices-contract.test.js` IC6 (US$ pack order accepted, cents, currency USD; wrong US$ price refused) and IC6b (echoed amount or currency differs -> failed, no payframe); `test/fake-itservices.js` now holds IT Services 0.3.0's US$ pack list.
 
-## 0.5.1 - 2026-12-06 (game-pay spends only credits of the game's own currency; UAT money fix F1; not deployed)
+## 0.5.1 - 2026-12-06 (game-pay spends only credits of the game's own currency; UAT money fix F1; LIVE 6 Dec 2026 18:06 IST: Worker version `d72fc8e2-bf20-4525-94e3-0111ea2ed452`, rollback `2ef05323` = 0.5.0; PR 10, commit `3571c64` (status corrected 7 Dec 2026); this heading used to say not deployed)
 Bug (UAT trace money-oddities-trace F1): the 0.5.0 currency rule was applied in `reserve` but not in the game-pay code, so a US$ credit covered, quoted as enough and PAID an INR game (and an INR credit a US$ game); a pay link said `nothing_due` for a game a US$ credit could not legally pay.
 - `src/gamepay.js`: `usableCredits(..., cur)` in `openOrder`, `gameQuote` and `linkInfo`; `trySettle` takes `currency` and passes it to `reserveItem` (`gameStart` passes the request currency, `settleForOrder` the order currency; `settleOpen` and any other caller fall back to the game's latest paid order currency, else the base currency INR). A credit is valid only in its own currency (365 days); never converted.
 - No change to prices, fx, the quote endpoint shape, ledger shapes or webhook code.
 - Tests: `test/currency-spend.test.js` CS9-CS12 (CS7/CS8 already existed): US$43 credit + INR game stays unpaid with the USD lot untouched; INR credit + INR game paid; mirrors for US$. `GQ2` and `GL3` (`test/gamepay.test.js`) encoded the bug and now expect a US$ credit NOT to cover an INR game (and the INR credit to); the other game-pay tests buy INR credits (`buyInr`) for their INR games.
 
-## 0.5.0 - 2026-12-06 (INR and US$ from one price table; not deployed)
+## 0.5.0 - 2026-12-06 (INR and US$ from one price table; LIVE 6 Dec 2026 01:19 IST: Worker version `2ef05323`, rollback `d4cfe90a` = 0.4.2; PR 8 head `be79316` (status corrected 7 Dec 2026); this heading used to say not deployed)
 Owner decisions 6 Dec 2026: Bingo, Housie and Lucky Draw are priced in INR (India) and US$ (rest of world); the one price list is housie common.js `TB.PACKS`; no fx for amounts; refunds return in the currency paid.
 - `USD_PACKS` (src/settings.js): the fixed US$ price in cents of the eight table packs (3,400 credits = US$34 ... 42,100 = US$421). `priceMinor` uses it for USD, so a US$ pack is never priced from the exchange rate and a USD order works while the rate is stale. A USD pack order is stored with `fixed_price = 1`.
 - `GET /v1/game_pay/quote` reads `currency` (INR or USD, else 400 `bad_currency`); `to_buy` is priced in that currency.
@@ -33,7 +33,7 @@ Fix round 1 (audit 0.5.0-B FAIL steps 3 and 8 on 1643157):
 - Tests: `test/currency-spend.test.js` (CS1-CS7), each seen red with its filter removed. `test/fx.test.js` hold-rate test now buys INR credits for its INR order (it had paid an INR order from US$ credits).
 Fix round 2 (audit 0.5.0-A2 FAIL M1 on cd4d442): `POST /v1/game_pay/link/start` opens the order in the pay link's stored currency, so the order matches the amount the payee was shown; a different `currency` in the request is refused (400 `bad_currency`), on start and on `GET /v1/game_pay/link`; a legacy link (no stored currency) keeps the old INR base behaviour. Test C6.
 
-## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; not deployed)
+## 0.4.2 - 2026-12-05 (returned credits last 365 days to the end of the day, India time; LIVE 5 Dec 2026: Worker version `d4cfe90a`, rollback `aacd1fab`, branch mnp-returned-credit-365 commit `393e466` (status corrected 7 Dec 2026); this heading used to say not deployed)
 Owner ruling 5 Dec 2026 (quoted): "the refund is also in moneypenny games credits valid for 365 days and will expire at the end of the 365th day"; "365 days is from the cancellation date only if complete payment was done"; "no refund applicable if payment not done".
 - `POST /v1/refund` `type:"order"`: credits given back for a cancelled, fully paid order are now valid to 23:59:59.999 IST (UTC+5:30) on day 365 counted from the India-time date of the return (the cancellation date). Was: the old end, or at least 30 days from the return. A returned lot is never made shorter than the lot it came from (the later end wins; no end stays no end).
 - New setting `returned_expiry_days` (365, 1 to 3650). `reinstate_min_days` is no longer read (kept in the schema, marked superseded, so a tenant that stored it is not refused).
@@ -48,7 +48,7 @@ Fix round 1 (audits 0.4.2-A PASS, 0.4.2-B FAIL on 2df3c7b):
 - Stale docs fixed: OWNER-DECISIONS (30-day line), README (30-day line), STATE (0.4.1 live, 0.4.2 line), the 0.4.1 release record (steps 9 and 10 done 5 Dec, ₹1 test PASS).
 - Fixed: the 0.4.1 release record (f5b33ea) wrote the letters-before-a-number form for the ₹1 test, which failed the rupee guard RS3; now the rupee sign. Whole suite 405 on node and on the Durable Object adapter.
 
-## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026)
+## 0.4.1 - 2026-12-04 (paid path fix round 2; deployed 5 Dec 2026: Worker version `a635e129`, rollback `8893855d`, commit `7936165`)
 Release record (added 5 Dec 2026):
 - Audits: OnePlus mnp2-A PASS and mnp2-B PASS on 7936165 (earlier round: mnp-A FAIL, mnp-B PASS on fac93b8; invoice engine mnpinv-A/B FAIL on e14a87c, fixed in 1a1cec7). Reports kept in ops-register audit-reports/2026-12-05/.
 - Deployed dark 5 Dec (go-live steps 1-5): Worker version a635e129 with the Hub off-switch (511142a); rollback 8893855d.
@@ -62,7 +62,7 @@ Release record (added 5 Dec 2026):
 - RULES.md: `fx_max_age_hours` shows 24, as the code has it; the new setting is listed.
 - Tests: 8 new (RS1-RS4, IC24-IC26, and the rewritten IC22); whole suite 398.
 
-## 0.4.0 - 2026-12-04 (the paid path: game pay chain merged with the invoice engine, not deployed)
+## 0.4.0 - 2026-12-04 (the paid path: game pay chain merged with the invoice engine; not deployed on its own, its code is live inside the 0.4.1 deploy `a635e129` of 5 Dec 2026 (status corrected 7 Dec 2026))
 - Merged branch `game-pay-chain` (IT Services rail adapter, per-game pay chain: quote, start, confirm, signed `payment_confirmed`, status, pay link, migration `0005_game_pay.sql`, signed `game.paid` event) into the invoice-engine line (payee fixes, price-block FX, invoice engine). Both kept; conflicts explained in ../REPORT.md. The migration keeps its audited file name, so a database that already ran it (or that ran `0005_fx_max_age_24h.sql` without it) applies only what is missing.
 - The Worker now picks the real IT Services rail when `ITS_BASE_URL`, `ITS_SITE` and `ITS_SITE_KEY` are all set (`railFromEnv`); with any of them missing it keeps the rail that refuses.
 - Rail matches the live IT Services 0.2.2 exactly: `POST /api/pay/credit-order` with header `x-site-key` and body `{ site, payment_ref (our order id), mp_order_ref, credits, amount_minor, currency: "INR", payer_email, game_id? }`; verify through `/api/pay/credit-verify`. IT Services calls back `POST /v1/game_pay/payment_confirmed` (purchase key, `Idempotency-Key: pay:<path>:<payment id>`); `paid_at` (epoch ms) is used for the invoice date when it is sent.
@@ -73,13 +73,13 @@ Release record (added 5 Dec 2026):
 - `docs/GO-LIVE-PAID-PATH.md`: secret names on both sides and which must match, site registration, deploy order, rollback, the ₹1 test.
 - Tests: 23 new (`test/itservices-contract.test.js`) against a stand-in built from the live IT Services rules (`test/fake-itservices.js`); whole suite 391 on node and on the Durable Object adapter.
 
-## 0.3.1 - 2026-12-04 (invoice engine fix round 2, not deployed)
+## 0.3.1 - 2026-12-04 (invoice engine fix round 2, not deployed on its own; its code is in the 0.4.1 line that is live (status corrected 7 Dec 2026))
 - Signed invoice view link now expires: the expiry (default 30 days) is inside the signed data and in the URL (`/inv/<id>?e=<seconds>&s=<sig>`). An expired link, a changed or missing expiry and an old-style link all get the same 404 as a bad signature. Every pull answer, webhook and e-mail carries a fresh link.
 - Rajat Sir (`startup`) now has registry code COA, so its applied items get `MPC-COA-YYYYMMDD-NNNNNN`. Its mailbox rajat@rajatsir.com is ready (tested both ways 4 Dec 2026): its e-mail is sent. PROJEXA (zara@) and Veridian stay held.
 - Invoice and MPC reads are refused (403 `key_not_bound`) for any non-admin key that is not bound to a product; a bound key reads only its own product. `product_required` is no longer returned. Each product key must be issued bound before go-live (docs/INVOICE-API.md, section 8). Contract regenerated.
 - Tests: the word guard now also rejects city names, and the invoice footer lines are checked exactly.
 
-## 0.3.0 - 2026-12-04 (invoice engine, not deployed)
+## 0.3.0 - 2026-12-04 (invoice engine, not deployed on its own; its code is in the 0.4.1 line that is live (status corrected 7 Dec 2026))
 - ONE invoice engine for all products (docs/INVOICE-SPEC.md, docs/INVOICE-API.md). Product table `src/invoice/products.js` (housie, bingo, hoa, rwa, projects, startup, dpdp): adding a product = adding a row.
 - An invoice is made once per verified payment (in `creditPurchase`, reached by `rail/confirm` and `credit_purchase`), never for an unpaid or refused one. Numbers `ITS/IN|EX/YYYY-YY/NNNNNN` by Indian financial year, gapless, series by payment currency only; `CN-IN`/`CN-EX` reserved. Invoices cannot be updated or deleted (triggers).
 - Foreign invoices carry the INR equivalent and the named rate from a real source; no real rate = empty and flagged, never invented.
