@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4 - 2026-12-07 (code default of refund_money_enabled is now 0; live unchanged)
+Owner decision: money refunds are off unless the owner switches them on. The live tenant has had `refund_money_enabled` = 0 since 7 Dec 2026, so live behaviour does not change; this makes the shipped default match (a tenant created from now on starts with money refunds off).
+- `src/settings.js`: `refund_money_enabled` default 1 -> 0. `RULES.md` row updated to match. Nothing else changed.
+- Money refund of a purchase on a default tenant: 403 `refunds_off`. Cancelling a paid order back into credits (`type: order`) is a separate path and still works. The owner can still switch money refunds on with `PUT /v1/admin/settings`.
+- Tests: `test/refund-default-off.test.js` (RF1-RF4, all red with the old default). `test/helpers.js` `setup()` switches the setting on for the existing refund tests (`refundsOn: false` keeps the shipped default).
+
 ## 0.5.3 - 2026-12-07 (wording: payers read US$, not the code USD)
 Owner rule: user-facing text says `US$`. Four payer-facing messages said "pay in USD" (the stale exchange-rate and rate-source errors): `src/gamepay.js:344`, `src/gate.js:115-116`, `src/spend.js:76`. Now "pay in US$". Not changed on purpose: currency codes, API fields, the bad_currency catalogue text, the Razorpay payload, and the foreign invoice currency line (`src/invoice/render.js`, owner has not decided).
 - Tests: `test/usd-wording.test.js` (2 tests, both fail on 0.5.2 source).
