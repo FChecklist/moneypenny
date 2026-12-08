@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.5 - 2026-12-08 (game_pay/start refuses an unsupported currency; audit defect D4; NOT deployed)
+`POST /v1/game_pay/start` with a currency other than INR or USD answered 200, parked the game in `review` and emitted `game_pay.needs_review`. It now answers the same 400 `bad_currency` as `game_pay/quote`, before any account, game, order or event is written.
+- `src/gamepay.js` `gameStart` only. Unchanged: INR, USD, no currency (or null) = base currency; lower case was never accepted (before: parked in review; now: 400); asking again about an already paid game still returns it.
+- Tests: `test/start-currency.test.js` (SC1-SC4; SC1, SC2 and the last check of SC4 fail on 0.5.4).
+
 ## 0.5.4 - 2026-12-07 (code default of refund_money_enabled is now 0; live unchanged; LIVE 7 Dec 2026: Worker version `6e7d502f-af13-4870-a976-3b531c6855d8`, rollback `643d82f3-af8c-4e86-b382-ba18d988be60` = 0.5.3; commit `ab16b62`, PR 13 merge `eb7af87`)
 Owner decision: money refunds are off unless the owner switches them on. The live tenant has had `refund_money_enabled` = 0 since 7 Dec 2026, so live behaviour does not change; this makes the shipped default match (a tenant created from now on starts with money refunds off).
 - `src/settings.js`: `refund_money_enabled` default 1 -> 0. `RULES.md` row updated to match. Nothing else changed.

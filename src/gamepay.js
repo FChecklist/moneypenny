@@ -215,6 +215,9 @@ export async function gameStart(ctx, b) {
   let g = await loadGame(ctx, gameRef);
   const known = await findAccount(ctx, email);
   if (known && known.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');
+  // Same refusal as quote, before anything is written. Asking again about this person's already paid game still just answers it.
+  const paidReplay = g?.status === 'paid' && g.account_id === known?.id && g.product === product && g.item === item;
+  if (!paidReplay && b.currency != null && b.currency !== 'INR' && b.currency !== 'USD') throw new ApiError(400, 'bad_currency', 'Payment is in INR or USD only.');
   const acc = known ?? (await ensureAccount(ctx, email, { velocity: true }));
   if (g) {
     if (g.account_id !== acc.id || g.product !== product || g.item !== item) throw new ApiError(409, 'game_ref_used', 'That game id belongs to a different person or item.');

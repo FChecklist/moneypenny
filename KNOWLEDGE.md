@@ -19,3 +19,6 @@
 
 ## US$ through the IT Services rail (7 Dec 2026, v0.5.2)
 - `createOrder` in src/itservices-rail.js no longer refuses non-INR: IT Services 0.3.0 sells US$ packs (cents, no GST). The echo check (`its_amount_mismatch`) stays. 0.5.2 was live as Worker 8d40df9c-ee4f-4420-adfd-925666b8c4dc (rollback d72fc8e2-bf20-4525-94e3-0111ea2ed452 = 0.5.1) on 7 Dec 2026; it has since been superseded (0.5.3 = 643d82f3-af8c-4e86-b382-ba18d988be60, now LIVE 0.5.4 = Worker version 6e7d502f-af13-4870-a976-3b531c6855d8, status corrected 7 Dec 2026). /health shows no version field, so the live version is known only from deploy records, not from outside. US$ was broken on live before 0.5.1 as well (0.5.0 and 0.5.1 carried the same throw).
+
+## game_pay/start currency (8 Dec 2026, v0.5.5)
+- `gameStart` refuses a currency other than INR or USD (400 `bad_currency`, same as quote) before any write; a replay for an already paid game of the same person and item still returns it. Tests: `test/start-currency.test.js`. Not deployed when written.
