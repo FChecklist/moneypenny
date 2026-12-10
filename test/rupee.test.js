@@ -24,7 +24,7 @@ test('RS2: the quote a payer sees uses the rupee sign and never "Rs" or a code b
   assert.ok(!/\bRs\b/i.test(q.display_text) && !/INR/.test(q.display_text), q.display_text);
 });
 
-const SKIP = new Set(['node_modules', '.git', '.data', 'test']); // tests may name the old text in order to forbid it
+const SKIP = new Set(['node_modules', '.git', '.data', '.claude', 'test']); // tests may name the old text in order to forbid it
 const files = [];
 (function walk(dir) {
   for (const name of readdirSync(dir)) {

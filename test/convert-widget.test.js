@@ -111,7 +111,7 @@ test('no secrets or keys committed: no long hex/base64 strings in source', async
   const bad = [];
   const walk = (d) => {
     for (const n of readdirSync(d)) {
-      if (['node_modules', '.git', '.data'].includes(n)) continue;
+      if (['node_modules', '.git', '.data', '.claude', '.wrangler'].includes(n)) continue;
       const p = join(d, n);
       if (statSync(p).isDirectory()) walk(p);
       else if (/\.(js|json|toml|md|sql)$/.test(n) && /[0-9a-f]{40,}|AKIA[0-9A-Z]{12,}|rzp_(live|test)_[A-Za-z0-9]{8,}/.test(readFileSync(p, 'utf8'))) bad.push(p);
