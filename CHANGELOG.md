@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.6 - 2026-12-12 (exchange-rate refresh wired to a cron; NOT deployed)
+
+- Finding: no code path called refreshRates, so the rate stayed stale from 4 Dec (live /health ok:false). Fix: the Durable Object gets refreshFx() using the real source chain (er-api, then fawaz); scheduled() calls it with invoice delivery; wrangler.toml gets [triggers] crons every 6 hours.
+- Owner action at deploy: the cron needs a deploy to take effect.
+- Test: test/fx-wiring.test.js (wiring check, reads source files).
+
 ## 0.5.5 - 2026-12-08 (game_pay/start refuses an unsupported currency; audit defect D4; NOT deployed)
 `POST /v1/game_pay/start` with a currency other than INR or USD answered 200, parked the game in `review` and emitted `game_pay.needs_review`. It now answers the same 400 `bad_currency` as `game_pay/quote`, before any account, game, order or event is written.
 - `src/gamepay.js` `gameStart` only. Unchanged: INR, USD, no currency (or null) = base currency; lower case was never accepted (before: parked in review; now: 400); asking again about an already paid game still returns it.

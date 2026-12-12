@@ -9,6 +9,8 @@ import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
 import { resendMailer, fetchSend } from './invoice/delivery.js';
+import { refreshRates } from './fx.js';
+import { chainSource, erApiSource, fawazSource } from './fx-sources.js';
 
 export class MoneypennyDO extends DurableObject {
   constructor(ctx, env) {
@@ -30,6 +32,11 @@ export class MoneypennyDO extends DurableObject {
     for (const t of await this.app.db.all('SELECT id FROM tenant')) out.push(await this.app.deliverInvoices(t.id));
     return out;
   }
+  // Pulls today's exchange rates from the real sources (first good answer wins) and stores them.
+  // Why: before this, nothing in the code called the refresh, so rates went stale (the 4 Dec gap).
+  async refreshFx() {
+    return refreshRates(this.app.db, chainSource(erApiSource(), fawazSource()), Date.now());
+  }
 }
 
 export default {
@@ -38,7 +45,10 @@ export default {
   },
   // Not scheduled yet: add a [triggers] crons line to wrangler.toml when the owner wants invoice delivery to run by itself
   // (until then POST /v1/admin/invoices/deliver does the same).
+  // Runs on the cron in wrangler.toml ([triggers]): invoice delivery and the exchange-rate refresh.
   scheduled(event, env, ctx) {
-    ctx.waitUntil(env.MNP.get(env.MNP.idFromName('main')).deliverInvoices());
+    const stub = env.MNP.get(env.MNP.idFromName('main'));
+    ctx.waitUntil(stub.deliverInvoices());
+    ctx.waitUntil(stub.refreshFx());
   },
 };
