@@ -48,7 +48,8 @@ export default {
   scheduled(event, env, ctx) {
     const stub = env.MNP.get(env.MNP.idFromName('main'));
     const logged = (name, p) => p.then(
-      (r) => console.log(JSON.stringify({ job: name, ok: true })),
+      // refreshRates reports a failed fetch as { ok: false } rather than throwing, so check that field too.
+      (r) => console.log(JSON.stringify({ job: name, ok: !(r && r.ok === false) })),
       (e) => console.log(JSON.stringify({ job: name, ok: false, error: String((e && e.message) || 'error').slice(0, 120) })),
     );
     ctx.waitUntil(logged('deliverInvoices', stub.deliverInvoices()));
