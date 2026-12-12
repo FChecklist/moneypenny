@@ -6,6 +6,7 @@
 - Audit 1 defect (fixed in this version): the provider call ran inside the database transaction, which would block money requests for up to the timeout. The call now happens before the transaction (src/fx.js); test FX4 checks the order.
 - Owner action at deploy: the cron needs a deploy to take effect.
 - The cron runs the rate refresh ONLY. Invoice delivery is not on the cron (it stays manual, as before), per the owner decision in docs/INVOICE-API.md.
+- Runtime test: test/fx-runtime.test.js (provider stubs: er-api ok, er-api fails then fawaz ok, both fail; cron job logs ok:false on failure and never calls invoice delivery). The cron job logic moved to src/cron.js (no Cloudflare imports) so it can run in tests.
 - Test: test/fx-wiring.test.js (wiring check, reads source files).
 
 ## 0.5.5 - 2026-12-08 (game_pay/start refuses an unsupported currency; audit defect D4; NOT deployed)

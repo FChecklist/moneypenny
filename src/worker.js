@@ -10,6 +10,7 @@ import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
 import { resendMailer, fetchSend } from './invoice/delivery.js';
 import { refreshRates } from './fx.js';
+import { runScheduled } from './cron.js';
 import { chainSource, erApiSource, fawazSource } from './fx-sources.js';
 
 export class MoneypennyDO extends DurableObject {
@@ -43,15 +44,8 @@ export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
-  // Runs on the cron in wrangler.toml ([triggers], every 6 hours): the exchange-rate refresh ONLY.
-  // Invoice delivery stays manual (POST /v1/admin/invoices/deliver) until the owner decides to schedule it.
-  // The job logs its result or its error, so a failed run is visible in the Worker logs.
+  // Runs on the cron in wrangler.toml ([triggers], every 6 hours): the exchange-rate refresh ONLY (src/cron.js).
   scheduled(event, env, ctx) {
-    const stub = env.MNP.get(env.MNP.idFromName('main'));
-    const logged = (name, p) => p.then(
-      (r) => console.log(JSON.stringify({ job: name, ok: !(r && r.ok === false) })),
-      (e) => console.log(JSON.stringify({ job: name, ok: false, error: String((e && e.message) || 'error').replace(/[^A-Za-z0-9 _.:-]/g, '?').slice(0, 80) })),
-    );
-    ctx.waitUntil(logged('refreshFx', stub.refreshFx()));
+    runScheduled(env, ctx);
   },
 };
