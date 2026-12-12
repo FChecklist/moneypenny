@@ -71,4 +71,3 @@ export function chainSource(...sources) {
 }
 
 /** Production default: er-api first, fawaz as the fallback. */
-export const productionSource = (fetchFn = globalThis.fetch) => chainSource(erApiSource(fetchFn), fawazSource(fetchFn));

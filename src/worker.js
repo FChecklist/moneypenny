@@ -43,12 +43,15 @@ export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
-  // Not scheduled yet: add a [triggers] crons line to wrangler.toml when the owner wants invoice delivery to run by itself
-  // (until then POST /v1/admin/invoices/deliver does the same).
-  // Runs on the cron in wrangler.toml ([triggers]): invoice delivery and the exchange-rate refresh.
+  // Runs on the cron in wrangler.toml ([triggers], every 6 hours): invoice delivery and the exchange-rate refresh.
+  // Each job logs its result or its error, so a failed run is visible in the Worker logs (it is not silent).
   scheduled(event, env, ctx) {
     const stub = env.MNP.get(env.MNP.idFromName('main'));
-    ctx.waitUntil(stub.deliverInvoices());
-    ctx.waitUntil(stub.refreshFx());
+    const logged = (name, p) => p.then(
+      (r) => console.log(JSON.stringify({ job: name, ok: true })),
+      (e) => console.log(JSON.stringify({ job: name, ok: false, error: String((e && e.message) || 'error').slice(0, 120) })),
+    );
+    ctx.waitUntil(logged('deliverInvoices', stub.deliverInvoices()));
+    ctx.waitUntil(logged('refreshFx', stub.refreshFx()));
   },
 };
