@@ -5,7 +5,7 @@
 - An order keeps its rate for `rate_lock_minutes` (120) even across midnight. A late payment is credited at the new rate. Margin 5% (`fx_margin_bps` 500).
 - Sources in order: `er-api` (open.er-api.com, needs the attribution text `RATE_ATTRIBUTION` shown with prices), then `fawaz` (jsDelivr currency-api). Each source rejects a bad answer itself so the chain falls back; refreshRates still applies the INR band (10 to 500) and the 50% move guard.
 - A stub rate (source `stub`) never prices INR orders: 503 `rate_source_not_configured`. Only for tests: `allowStubRate`.
-- Nothing in the Worker calls `refreshRates` yet (no cron/scheduled handler exists). Rates must be fed by `node scripts/fx.js refresh` or a scheduled job added later; until then INR stays refused in production.
+- The Worker calls `refreshRates` through `refreshFx()` from a 6-hourly cron (branch fix/p04-fx-refresh-wiring-2026-12-12, not deployed). Until that deploy, rates come only from `node scripts/fx.js refresh`, and INR stays refused in production.
 - Tests use fake fetch functions only (`test/fx-sources.test.js`); never the network.
 
 ## Returned credits (5 Dec 2026, v0.4.2)

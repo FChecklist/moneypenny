@@ -89,7 +89,7 @@ A product whose mailbox is not set up (`mailReady: false` in its row: today `pro
 |---|---|
 | `GET /v1/admin/invoices/export?fy=2026-27[&series=IN]` | the series listed apart (`IN`, `EX`, reserved `CN-IN`, `CN-EX`), never mixed; foreign rows carry `inr_equiv_minor` and `fx_flag` |
 | `GET /v1/admin/invoices/pending` · `POST /v1/admin/invoices/issue {payment_ref, product, item?}` | payments verified without a product |
-| `POST /v1/admin/invoices/deliver {requeue?}` | send what is due now (webhooks, e-mail); `requeue` gives failed rows a fresh start. Also runs from the Worker's `scheduled()` once a cron trigger is added to `wrangler.toml` (not added: owner decision). |
+| `POST /v1/admin/invoices/deliver {requeue?}` | send what is due now (webhooks, e-mail); `requeue` gives failed rows a fresh start. Manual only: the cron runs the FX refresh, not this (owner decision). |
 
 ## 7. Rules the engine enforces
 Invoice per verified payment only, once. Number by Indian financial year (April–March), gapless per series, series by payment currency only (INR → `ITS/IN/…`, else `ITS/EX/…`). An invoice row cannot be updated or deleted (database triggers). No address anywhere, ₹ for INR, no GST line, no "free", footer `<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL`. Credit notes (`ITS/CN-IN/…`, `ITS/CN-EX/…`) have their series reserved; issuing them is not built yet.

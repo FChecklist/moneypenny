@@ -26,7 +26,7 @@ export class MoneypennyDO extends DurableObject {
   fetch(request) {
     return this.app.fetch(request);
   }
-  // Sends the invoice webhooks and e-mails that are due, for every tenant. Called by the Worker's scheduled() below.
+  // Sends the invoice webhooks and e-mails that are due, for every tenant. Manual only (POST /v1/admin/invoices/deliver); scheduled() does NOT call it.
   async deliverInvoices() {
     const out = [];
     for (const t of await this.app.db.all('SELECT id FROM tenant')) out.push(await this.app.deliverInvoices(t.id));
