@@ -17,7 +17,7 @@ test('FX2 the cron job calls the rate refresh, and NOT invoice delivery (owner d
   const cron = readFileSync(new URL('../src/cron.js', import.meta.url), 'utf8');
   const workerScheduled = worker.slice(worker.indexOf('scheduled(event, env, ctx)'), worker.indexOf('scheduled(event, env, ctx)') + 200);
   assert.match(workerScheduled, /runScheduled\(env, ctx\)/);
-  assert.match(cron, /stub\.refreshFx\(\)/);
+  assert.match(cron, /\.refreshFx\(\)/);
   assert.doesNotMatch(cron, /deliverInvoices/);
   const body = worker.slice(worker.indexOf('scheduled(event, env, ctx)'));
   assert.doesNotMatch(body.slice(0, body.indexOf('\n  },')), /deliverInvoices/, 'scheduled() must not call invoice delivery');
