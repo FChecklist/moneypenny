@@ -1,4 +1,4 @@
-// Daily exchange rates. Fetched behind a pluggable source (stub by default; no network here),
+// Daily exchange rates. Fetched behind a pluggable source (the Worker uses er-api then fawaz via fx-sources.js; tests use a stub),
 // FIXED for the UTC day they are valid for, append-only, with a sanity band and a stale fallback.
 import { DAY, newId } from './util.js';
 import { emit } from './outbox.js';
