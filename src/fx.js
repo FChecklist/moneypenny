@@ -1,4 +1,4 @@
-// Daily exchange rates. Fetched behind a pluggable source (stub by default; no network here),
+// Daily exchange rates. Fetched behind a pluggable source (the Worker uses er-api then fawaz via fx-sources.js; tests use a stub),
 // FIXED for the UTC day they are valid for, append-only, with a sanity band and a stale fallback.
 import { DAY, newId } from './util.js';
 import { emit } from './outbox.js';
@@ -19,7 +19,7 @@ async function alertAll(db, now, type, payload) {
 }
 
 /**
- * Run once a day at 00:00 UTC. A day's rate is fixed: a second run on the same UTC day changes nothing.
+ * Run by the 6-hourly cron (worker.js scheduled -> refreshFx). A day's rate is fixed: a second run on the same UTC day changes nothing.
  * There is NO approval gate: a big but valid move is accepted. A rate that is missing, zero, negative, not a number,
  * outside a wide technical band (₹10 to ₹500 per US$), or more than 50% away from the last good rate (a bad feed,
  * not a market move) is rejected: the last good rate is kept and an alert is raised. A failed fetch does the same.
@@ -29,15 +29,20 @@ export const BAND = { INR: [10, 500] }; // units per US$: a technical sanity ran
 export const MAX_MOVE_PCT = 50; // one day's move beyond this is a bad feed (an inverted or mis-scaled number), not a market move
 
 export async function refreshRates(db, source, now) {
-  return db.tx(async (t) => {
-    let fetched;
-    try {
-      fetched = await source.fetch();
-      if (!fetched || typeof fetched.rates !== 'object' || fetched.rates === null) throw new Error('bad rate source answer');
-    } catch (e) {
-      await alertAll(t, now, 'fx.fetch_failed', { source: source.name, error: String((e && e.code) || (e && e.message) || 'error').replace(/[^A-Za-z0-9 _.:-]/g, '?').slice(0, 80) });
+  // The provider call happens BEFORE the database transaction. Why: the database is a single writer, so a transaction
+  // held open while waiting for the internet would block every money request until the provider answers or times out.
+  let fetched;
+  try {
+    fetched = await source.fetch();
+    if (!fetched || typeof fetched.rates !== 'object' || fetched.rates === null) throw new Error('bad rate source answer');
+  } catch (e) {
+    const error = String((e && e.code) || (e && e.message) || 'error').replace(/[^A-Za-z0-9 _.:-]/g, '?').slice(0, 80);
+    return db.tx(async (t) => {
+      await alertAll(t, now, 'fx.fetch_failed', { source: source.name, error });
       return { ok: false, error: 'fetch_failed', results: {} };
-    }
+    });
+  }
+  return db.tx(async (t) => {
     const day = utcDayStart(now);
     const results = {};
     const bad = [];
@@ -68,7 +73,7 @@ export async function refreshRates(db, source, now) {
       results[cur] = 'active';
     }
     if (bad.length) await alertAll(t, now, 'fx.rate_rejected', { source: fetched.source || source.name, currencies: bad.map((c) => String(c).slice(0, 8)) });
-    return { ok: bad.length === 0, results };
+    return bad.length === 0 ? { ok: true, results } : { ok: false, error: 'rate_rejected', results };
   });
 }
 

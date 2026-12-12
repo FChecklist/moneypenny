@@ -1,5 +1,5 @@
 // Worker entry. All money requests go to ONE Durable Object (single writer, SQLite inside, atomic per request).
-// NOT deployed in Phase 0. Needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
+// Deployed earlier as the 0.5.x Worker; the FX cron (src/cron.js) is NOT deployed yet. Needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
 // the adapter it uses (do.js) is tested against a stand-in storage in test/do.test.js.
 import { DurableObject } from 'cloudflare:workers';
 import { railFromEnv } from './itservices-rail.js';
@@ -9,6 +9,9 @@ import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
 import { resendMailer, fetchSend } from './invoice/delivery.js';
+import { refreshRates } from './fx.js';
+import { runScheduled } from './cron.js';
+import { chainSource, erApiSource, fawazSource } from './fx-sources.js';
 
 export class MoneypennyDO extends DurableObject {
   constructor(ctx, env) {
@@ -24,11 +27,16 @@ export class MoneypennyDO extends DurableObject {
   fetch(request) {
     return this.app.fetch(request);
   }
-  // Sends the invoice webhooks and e-mails that are due, for every tenant. Called by the Worker's scheduled() below.
+  // Sends the invoice webhooks and e-mails that are due, for every tenant. Manual only (POST /v1/admin/invoices/deliver); scheduled() does NOT call it.
   async deliverInvoices() {
     const out = [];
     for (const t of await this.app.db.all('SELECT id FROM tenant')) out.push(await this.app.deliverInvoices(t.id));
     return out;
+  }
+  // Pulls today's exchange rates from the real sources (first good answer wins) and stores them.
+  // Why: before this, nothing in the code called the refresh, so rates went stale (the 4 Dec gap).
+  async refreshFx() {
+    return refreshRates(this.app.db, chainSource(erApiSource(), fawazSource()), Date.now());
   }
 }
 
@@ -36,9 +44,8 @@ export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
-  // Not scheduled yet: add a [triggers] crons line to wrangler.toml when the owner wants invoice delivery to run by itself
-  // (until then POST /v1/admin/invoices/deliver does the same).
+  // Runs on the cron in wrangler.toml ([triggers], every 6 hours): the exchange-rate refresh ONLY (src/cron.js).
   scheduled(event, env, ctx) {
-    ctx.waitUntil(env.MNP.get(env.MNP.idFromName('main')).deliverInvoices());
+    runScheduled(env, ctx);
   },
 };

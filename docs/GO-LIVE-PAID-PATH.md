@@ -143,7 +143,7 @@ Not checked anywhere until the owner's test: the real Razorpay capture, the real
 2. IT Services refuses USD packs. Moneypenny sends INR only for this rail (a USD order fails at once, with a clear dead letter). If USD sales are wanted, IT Services needs a USD price list first.
 3. If the owner wants the invoice dated by the Razorpay capture time, IT Services should add `paid_at` (epoch milliseconds, `payment.captured_ms`) to the call-back body in `functions/_mnp.js`. Moneypenny already uses it when it is sent.
 4. `wrangler.toml` still has `MNP_STATUS_OPTIONAL = "1"`. Step 5 of section 5 removes it.
-5. No cron trigger is configured in `wrangler.toml` for Moneypenny. `scheduled()` only sends invoices. The order retry and the game sweep run through `POST /v1/admin/sweep` (step 9).
+5. The cron in `wrangler.toml` (added 12 Dec 2026, not deployed) runs only the FX refresh every 6 hours. `scheduled()` does not send invoices; invoice delivery stays manual. The order retry and the game sweep run through `POST /v1/admin/sweep` (step 9).
 6. Owner ruling 5 Dec 2026 (0.4.2): a cancelled, fully paid game gives its credits back as Moneypenny games credits valid to 23:59:59.999 IST on day 365 from the cancellation date (setting `returned_expiry_days`, 365). The console calls `POST /v1/refund` `{type:"order", hold_id}` with the product key right after it sees the cancel; an unpaid or partly paid order (hold not captured) gets 409 `hold_not_captured` and nothing. Bought credits still end at the exact millisecond 365 days after purchase, not at end of day: owner to decide if that should also move to end of day IST.
 
 ## 10. Deploying a later version (from 0.4.2 on)
