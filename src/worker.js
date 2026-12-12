@@ -43,16 +43,15 @@ export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
-  // Runs on the cron in wrangler.toml ([triggers], every 6 hours): invoice delivery and the exchange-rate refresh.
-  // Each job logs its result or its error, so a failed run is visible in the Worker logs (it is not silent).
+  // Runs on the cron in wrangler.toml ([triggers], every 6 hours): the exchange-rate refresh ONLY.
+  // Invoice delivery stays manual (POST /v1/admin/invoices/deliver) until the owner decides to schedule it.
+  // The job logs its result or its error, so a failed run is visible in the Worker logs.
   scheduled(event, env, ctx) {
     const stub = env.MNP.get(env.MNP.idFromName('main'));
     const logged = (name, p) => p.then(
-      // refreshRates reports a failed fetch as { ok: false } rather than throwing, so check that field too.
       (r) => console.log(JSON.stringify({ job: name, ok: !(r && r.ok === false) })),
-      (e) => console.log(JSON.stringify({ job: name, ok: false, error: String((e && e.message) || 'error').slice(0, 120) })),
+      (e) => console.log(JSON.stringify({ job: name, ok: false, error: String((e && e.message) || 'error').replace(/[^A-Za-z0-9 _.:-]/g, '?').slice(0, 80) })),
     );
-    ctx.waitUntil(logged('deliverInvoices', stub.deliverInvoices()));
     ctx.waitUntil(logged('refreshFx', stub.refreshFx()));
   },
 };
