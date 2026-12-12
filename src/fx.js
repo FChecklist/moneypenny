@@ -29,15 +29,20 @@ export const BAND = { INR: [10, 500] }; // units per US$: a technical sanity ran
 export const MAX_MOVE_PCT = 50; // one day's move beyond this is a bad feed (an inverted or mis-scaled number), not a market move
 
 export async function refreshRates(db, source, now) {
-  return db.tx(async (t) => {
-    let fetched;
-    try {
-      fetched = await source.fetch();
-      if (!fetched || typeof fetched.rates !== 'object' || fetched.rates === null) throw new Error('bad rate source answer');
-    } catch (e) {
-      await alertAll(t, now, 'fx.fetch_failed', { source: source.name, error: String((e && e.code) || (e && e.message) || 'error').replace(/[^A-Za-z0-9 _.:-]/g, '?').slice(0, 80) });
+  // The provider call happens BEFORE the database transaction. Why: the database is a single writer, so a transaction
+  // held open while waiting for the internet would block every money request until the provider answers or times out.
+  let fetched;
+  try {
+    fetched = await source.fetch();
+    if (!fetched || typeof fetched.rates !== 'object' || fetched.rates === null) throw new Error('bad rate source answer');
+  } catch (e) {
+    const error = String((e && e.code) || (e && e.message) || 'error').replace(/[^A-Za-z0-9 _.:-]/g, '?').slice(0, 80);
+    return db.tx(async (t) => {
+      await alertAll(t, now, 'fx.fetch_failed', { source: source.name, error });
       return { ok: false, error: 'fetch_failed', results: {} };
-    }
+    });
+  }
+  return db.tx(async (t) => {
     const day = utcDayStart(now);
     const results = {};
     const bad = [];

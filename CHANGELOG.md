@@ -3,6 +3,7 @@
 ## 0.5.6 - 2026-12-12 (exchange-rate refresh wired to a cron; NOT deployed)
 
 - Finding: no code path called refreshRates, so the rate stayed stale from 4 Dec (live /health ok:false). Fix: the Durable Object gets refreshFx() using the real source chain (er-api, then fawaz); scheduled() calls it with invoice delivery; wrangler.toml gets [triggers] crons every 6 hours.
+- Audit 1 defect (fixed in this version): the provider call ran inside the database transaction, which would block money requests for up to the timeout. The call now happens before the transaction (src/fx.js); test FX4 checks the order.
 - Owner action at deploy: the cron needs a deploy to take effect.
 - Test: test/fx-wiring.test.js (wiring check, reads source files).
 

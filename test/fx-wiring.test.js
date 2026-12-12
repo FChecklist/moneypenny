@@ -22,3 +22,11 @@ test('FX3 wrangler.toml has a cron trigger that fires scheduled()', () => {
   assert.match(toml, /^\[triggers\]/m);
   assert.match(toml, /^crons = \["0 \*\/6 \* \* \*"\]/m);
 });
+
+test('FX4 the provider call runs before the database transaction opens (no transaction held open while waiting)', () => {
+  const fx = readFileSync(new URL('../src/fx.js', import.meta.url), 'utf8');
+  const fetchAt = fx.indexOf('await source.fetch()');
+  const txAt = fx.indexOf('db.tx(');
+  assert.ok(fetchAt > 0 && txAt > 0, 'expected both calls in refreshRates');
+  assert.ok(fetchAt < txAt, 'source.fetch() must come before db.tx(');
+});
