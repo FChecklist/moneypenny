@@ -13,9 +13,12 @@ test('FX1 the Durable Object refreshes rates from the real source chain', () => 
   assert.match(worker, /refreshRates\(this\.app\.db, chainSource\(erApiSource\(\), fawazSource\(\)\)/);
 });
 
-test('FX2 scheduled() calls the rate refresh, and NOT invoice delivery (owner decision: invoices stay manual)', () => {
-  assert.match(worker, /stub\.refreshFx\(\)/);
-  assert.doesNotMatch(worker, /stub\.deliverInvoices\(\)/);
+test('FX2 the cron job calls the rate refresh, and NOT invoice delivery (owner decision: invoices stay manual)', () => {
+  const cron = readFileSync(new URL('../src/cron.js', import.meta.url), 'utf8');
+  const workerScheduled = worker.slice(worker.indexOf('scheduled(event, env, ctx)'), worker.indexOf('scheduled(event, env, ctx)') + 200);
+  assert.match(workerScheduled, /runScheduled\(env, ctx\)/);
+  assert.match(cron, /stub\.refreshFx\(\)/);
+  assert.doesNotMatch(cron, /deliverInvoices/);
 });
 
 test('FX3 wrangler.toml has a cron trigger that fires scheduled()', () => {
