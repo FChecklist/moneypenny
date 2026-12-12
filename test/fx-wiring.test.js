@@ -13,9 +13,9 @@ test('FX1 the Durable Object refreshes rates from the real source chain', () => 
   assert.match(worker, /refreshRates\(this\.app\.db, chainSource\(erApiSource\(\), fawazSource\(\)\)/);
 });
 
-test('FX2 scheduled() calls the rate refresh as well as invoice delivery', () => {
+test('FX2 scheduled() calls the rate refresh, and NOT invoice delivery (owner decision: invoices stay manual)', () => {
   assert.match(worker, /stub\.refreshFx\(\)/);
-  assert.match(worker, /stub\.deliverInvoices\(\)/);
+  assert.doesNotMatch(worker, /stub\.deliverInvoices\(\)/);
 });
 
 test('FX3 wrangler.toml has a cron trigger that fires scheduled()', () => {
