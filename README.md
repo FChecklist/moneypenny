@@ -79,7 +79,7 @@ credits). Payment ids are compared without regard to letter case.
 
 **Known limits (found by audit 4, left for a later phase):** a rail call (up to 4 s) runs inside the one-at-a-time
 transaction in `buy_credits`, so a very slow rail slows everyone: move it after the commit with the outbox before real traffic.
-Nothing schedules the sweep, the daily rate refresh or the webhook sender yet (no cron, no real sender). The first-ever rate
+Nothing schedules the sweep or the webhook sender yet. The rate refresh runs on a 6-hourly cron once the FX change is deployed (not deployed yet). The first-ever rate
 row is only checked against the technical band (₹10 to ₹500 per US$), not against a previous rate. The webhook address check is
 name-based; the real sender must also check the resolved IP.
 Denied or failed AI calls (wrong key class, switched off, rolled back) leave only a nonce, not an audit entry. The wording rule is a deny-list plus an allow-list for the symbol; an owner-approved list of currency names would be stricter.

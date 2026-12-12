@@ -73,7 +73,7 @@ export async function refreshRates(db, source, now) {
       results[cur] = 'active';
     }
     if (bad.length) await alertAll(t, now, 'fx.rate_rejected', { source: fetched.source || source.name, currencies: bad.map((c) => String(c).slice(0, 8)) });
-    return { ok: bad.length === 0, results };
+    return bad.length === 0 ? { ok: true, results } : { ok: false, error: 'rate_rejected', results };
   });
 }
 

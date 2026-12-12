@@ -19,6 +19,8 @@ test('FX2 the cron job calls the rate refresh, and NOT invoice delivery (owner d
   assert.match(workerScheduled, /runScheduled\(env, ctx\)/);
   assert.match(cron, /stub\.refreshFx\(\)/);
   assert.doesNotMatch(cron, /deliverInvoices/);
+  const body = worker.slice(worker.indexOf('scheduled(event, env, ctx)'));
+  assert.doesNotMatch(body.slice(0, body.indexOf('\n  },')), /deliverInvoices/, 'scheduled() must not call invoice delivery');
 });
 
 test('FX3 wrangler.toml has a cron trigger that fires scheduled()', () => {

@@ -1,5 +1,5 @@
 // Worker entry. All money requests go to ONE Durable Object (single writer, SQLite inside, atomic per request).
-// NOT deployed in Phase 0. Needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
+// Deployed earlier as the 0.5.x Worker; the FX cron (src/cron.js) is NOT deployed yet. Needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
 // the adapter it uses (do.js) is tested against a stand-in storage in test/do.test.js.
 import { DurableObject } from 'cloudflare:workers';
 import { railFromEnv } from './itservices-rail.js';

@@ -43,7 +43,7 @@ LIVE (19 Nov 2026): https://moneypenny.corporatetambola.com, Worker `moneypenny`
 - Terms document: being written by session local_eb9284d9; `terms_url` setting is ready for it.
 
 ## Known limits (README "Known limits")
-Rail call inside the transaction in `buy_credits`; no cron or webhook sender; first rate row only band-checked; webhook address check is name-based. Real-runtime checks still needed on first deploy: multi-statement `sql.exec`, foreign keys, rollback on throw, `changes()`.
+Rail call inside the transaction in `buy_credits`; no webhook sender (the rate refresh cron is on branch fix/p04-fx-refresh-wiring-2026-12-12, not deployed); first rate row only band-checked; webhook address check is name-based. Real-runtime checks still needed on first deploy: multi-statement `sql.exec`, foreign keys, rollback on throw, `changes()`.
 
 ## Next steps
 1. Audit 5 verdict; fix; repeat until two PASS in a row on the final code.
