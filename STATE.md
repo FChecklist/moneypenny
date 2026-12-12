@@ -55,7 +55,7 @@ Rail call inside the transaction in `buy_credits`; no webhook sender (the rate r
 F1 fix: setting `inr_packs` gives a listed INR pack a fixed price (no margin, no daily-rate change); `purchase_order.fixed_price` (migration 0004) stops a late payment being re-priced. Code differs from the audited 65b86c8: needs two fresh independent PASSes before any redeploy.
 
 ## Step 2 (27 Nov 2026, v0.2.0, NOT deployed, local commit on branch feat/price-block-fx-2026-11-27)
-Real FX sources (er-api, fawaz fallback) in src/fx-sources.js, fx_max_age_hours 24 (migration 0005), INR refused on a stub rate (503 rate_source_not_configured), quote and buy_credits carry rate_source / rate_as_of / rate_attribution / rate_lock_minutes / price_note_en. Not built: a scheduled job that calls refreshRates in the Worker.
+Real FX sources (er-api, fawaz fallback) in src/fx-sources.js, run by a 6-hourly cron on the FX branch (src/cron.js, not deployed), fx_max_age_hours 24 (migration 0005), INR refused on a stub rate (503 rate_source_not_configured), quote and buy_credits carry rate_source / rate_as_of / rate_attribution / rate_lock_minutes / price_note_en. Not built: a scheduled job that calls refreshRates in the Worker.
 
 ## Invoice engine (4 Dec 2026, v0.3.1, NOT deployed, branch mnp-invoice-engine)
 One invoice engine for all 7 products (src/invoice/). Open items for the owner are listed in ../REPORT.md: Rajat Sir logo and registry code, Veridian mailbox, taglines, mailbox set-up, cron trigger, RESEND_API_KEY, PDF.
