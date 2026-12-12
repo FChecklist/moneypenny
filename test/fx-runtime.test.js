@@ -76,3 +76,14 @@ test('FX-R5 cron job: a successful refresh logs ok:true; a thrown error logs ok:
   assert.equal(JSON.parse(lines[1]).ok, false);
   assert.doesNotMatch(lines[1], /</, 'error text must be sanitised');
 });
+
+test('FX-R6 cron job: a SYNCHRONOUS throw from refreshFx also logs ok:false (not lost)', async () => {
+  const lines = [];
+  const syncBad = { refreshFx: () => { throw new Error('sync boom'); } };
+  const waited = [];
+  runScheduled({ MNP: { idFromName: () => 'main', get: () => syncBad } }, { waitUntil: (p) => waited.push(p) }, (l) => lines.push(l));
+  await Promise.all(waited);
+  assert.equal(lines.length, 1);
+  assert.equal(JSON.parse(lines[0]).ok, false);
+  assert.equal(JSON.parse(lines[0]).error, 'sync boom');
+});
