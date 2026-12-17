@@ -47,6 +47,7 @@ npm run dev       # then open http://localhost:8787/admin and paste the admin ke
 | `test/` | all tests |
 
 Docs: [API.md](API.md), [RULES.md](RULES.md), [OWNER-DECISIONS.md](OWNER-DECISIONS.md).
+Test history: [docs/TESTING-HISTORY.md](docs/TESTING-HISTORY.md).
 
 ## Deliberately not here yet
 
