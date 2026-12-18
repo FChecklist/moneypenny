@@ -39,21 +39,36 @@ export const ITS_TIMEOUT_MS = 20000;
  * Returns counts only (no addresses, keys or e-mail addresses), so it is safe to log.
  * A failed send is counted as failed, never as sent. While the off-switch is not "on", returns {skipped: <reason>} and does nothing.
  */
+/**
+ * The global off-switch (the Hub status file), read the way the HTTP routes read it. Returns the stop (an object with a code) or null.
+ * If the switch cannot be read, that is a stop too (fail closed). Used by the notice job and by the rate job (PAY-FIX-1 round 4).
+ */
+export async function hubStop(app) {
+  if (!app.status) return null;
+  return checkStatus(await app.status().catch(() => null), { op: null, method: 'POST', scope: 'admin' });
+}
+
+/**
+ * Whether the IT Services credit sweep may run after the notice job. It is global (one route for all tenants), so only the
+ * global stop may skip it. A tenant's kill switch never does (PAY1-A3 M-MP-2): a captured payment of another tenant must still be credited.
+ */
+export function itsSweepAllowed(summary) {
+  return !(summary && summary.skipped);
+}
+
 export async function runScheduledWork(app, { send, now = () => Date.now(), limit = NOTICE_BATCH, types = NOTICE_TYPES } = {}) {
   const summary = { skipped: null, tenants: 0, tenants_paused: 0, notices_sent: 0, notices_tried: 0, notice_errors: 0, sweep_errors: 0 };
   // MJ-1: the global off-switch (the Hub status file) stops the cron exactly as it stops the HTTP routes.
   // If the switch cannot be read, the same rule applies: nothing runs (fail closed). Nothing is sent or swept while stopped.
-  if (app.status) {
-    const stop = checkStatus(await app.status().catch(() => null), { op: null, method: 'POST', scope: 'admin' });
-    if (stop) return { ...summary, skipped: stop.code };
-  }
+  const stop = await hubStop(app);
+  if (stop) return { ...summary, skipped: stop.code };
   const tenants = await app.db.all('SELECT id FROM tenant ORDER BY created_at LIMIT 200');
   for (const t of tenants) {
     summary.tenants++;
     // The same context shape the admin route builds, so the sweep behaves exactly as it does when an admin calls it.
     const ctx = { db: app.db, tenantId: t.id, now, master: app.master, rail: app.rail, requireRate: app.requireRate, allowStubRate: app.allowStubRate, app, publicUrl: app.publicUrl, setAfter: () => {}, opAllowed: null, cache: app.cache, scope: 'admin', actor: 'scheduler', keyId: null, callerType: 'system', idem: null, _settings: null };
-    // Round 3 (M-1): the tenant's own kill switch stops this tenant exactly as the HTTP routes refuse it (src/api.js: every call
-    // except admin keys). A stopped tenant gets no notice and no sweep. Other tenants are not affected.
+    // Round 3 (M-1): the tenant's own kill switch stops this tenant's notices and sweep, as its HTTP routes refuse calls (src/api.js: every
+    // call except admin keys). Other tenants are not affected, and the IT Services credit sweep is not skipped (see itsSweepAllowed).
     const set = await getSettings(ctx);
     if (set.kill_switch) {
       summary.tenants_paused++;
@@ -101,8 +116,14 @@ export async function callItsCreditSweep(env, fetchFn = globalThis.fetch) {
 
 /**
  * The daily-rate job of the 6-hourly cron (PAY-FIX-1, round 3 M-4): refreshes the exchange rate through the existing refreshRates.
- * The source defaults to the production source (src/fx-sources.js). Returns refreshRates' own answer (ok, results).
+ * The source defaults to the production source (src/fx-sources.js): er-api first, fawaz as the fallback. That is the same chain as the
+ * live refreshFx of moneypenny PR 17 (commit d2d5fd2: refreshRates(db, chainSource(erApiSource(), fawazSource()), now)). Returns
+ * refreshRates' own answer (ok, results), or {ok:false, skipped} while the Hub switch stops it.
  */
 export async function runFxRefresh(app, source = productionSource(), now = () => Date.now()) {
+  // Round 4 (B3 M-1): the rate job stops with the global off-switch, exactly like the notice job. A tenant's kill switch does not
+  // apply: the rate table is global, not per tenant.
+  const stop = await hubStop(app);
+  if (stop) return { ok: false, skipped: stop.code };
   return refreshRates(app.db, source, now());
 }

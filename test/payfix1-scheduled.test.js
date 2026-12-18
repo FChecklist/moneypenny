@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { setup, HOUR } from './helpers.js';
 import { addEndpoint, emit } from '../src/outbox.js';
 import { checkStatus } from '../src/status.js';
-import { runScheduledWork, callItsCreditSweep, cronJob, runFxRefresh, CRON_NOTICES, CRON_FX } from '../src/scheduled.js';
+import { runScheduledWork, callItsCreditSweep, cronJob, runFxRefresh, itsSweepAllowed, CRON_NOTICES, CRON_FX } from '../src/scheduled.js';
 import { utcDayStart } from '../src/fx.js';
 
 const ENDPOINT = 'https://console.example.com/mnp/hook';
@@ -271,5 +271,60 @@ test('R3-6 IT Services is called only over https (the key travels in a header)',
   const r = await callItsCreditSweep({ ITS_BASE_URL: 'http://its.example.com', RECONCILE_KEY: 'k' }, async () => { called++; return new Response('{}', { status: 200 }); });
   assert.equal(r.reason, 'not_https');
   assert.equal(called, 0);
+});
+
+// ---- round 4 (PAY1-A3 M-MP-1, M-MP-2; PAY1-B3 M-1) ----
+test('R4-1 more than 1000 unmatched events cannot starve an eligible one: 1200 bingo events, then one housie notice is sent', async () => {
+  const s = await setup();
+  const ctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(ctx, 'https://housie.example.com/hook', 'housie');
+  for (let i = 0; i < 1200; i++) await emit(ctx, 'game.paid', { game_ref: `G-B-${i}`, product: 'bingo', item: 'game_standard' });
+  await emit(ctx, 'game.paid', { game_ref: 'G-H-1', product: 'housie', item: 'game_standard' });
+  const rec = recordingSend(200);
+  const r = await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  assert.equal(rec.calls.filter((c) => c.url.includes('housie.example')).length, 1, 'the housie notice must be sent in the first run');
+  assert.equal(r.notices_sent, 1);
+  assert.equal((await s.db.first("SELECT COUNT(*) n FROM outbox WHERE status = 'pending' AND payload LIKE '%bingo%'")).n, 1200, 'unmatched events stay pending and untouched');
+});
+
+test('R4-2 only the global stop skips the IT Services sweep: a paused tenant alone does not', () => {
+  assert.equal(itsSweepAllowed({ skipped: null, tenants_paused: 1 }), true, 'one paused tenant must not stop the credit sweep for everyone');
+  assert.equal(itsSweepAllowed({ skipped: 'paused_global', tenants_paused: 0 }), false, 'the global off-switch does stop it');
+  assert.equal(itsSweepAllowed(null), true);
+});
+
+test('R4-3 tenant A paused: tenant B still gets its sweep run (the sweep writes an audit row per tenant)', async () => {
+  const s = await setup({ other: true });
+  await setKill(s, true); // pauses the demo tenant only (the admin key belongs to the demo tenant)
+  const before = await s.db.first("SELECT COUNT(*) n FROM audit_log WHERE tenant_id = 'tenb' AND action = 'sweep'");
+  const r = await runScheduledWork(s.app, { send: recordingSend(200).send, now: s.now });
+  assert.equal(r.tenants_paused, 1);
+  const after = await s.db.first("SELECT COUNT(*) n FROM audit_log WHERE tenant_id = 'tenb' AND action = 'sweep'");
+  assert.equal(after.n, before.n + 1, 'the other tenant is swept');
+  assert.equal((await s.db.first("SELECT COUNT(*) n FROM audit_log WHERE tenant_id = 'demo' AND action = 'sweep'")).n, 0, 'the paused tenant is not swept');
+});
+
+test('R4-4 the rate job obeys the Hub switch: stopped = no rate stored; running = stored; a tenant kill switch does not stop it', async () => {
+  const s = await setup();
+  const day = utcDayStart(s.now());
+  const src = { name: 'test', async fetch() { return { rates: { INR: 88 } }; } };
+  const rows = async () => (await s.db.first("SELECT COUNT(*) n FROM fx_rate WHERE currency = 'INR'")).n;
+  const start = await rows();
+  s.app.status = async () => ({ hub: { mode: 'off' } });
+  const off = await runFxRefresh(s.app, src, () => day + 3 * HOUR);
+  assert.equal(off.skipped, 'paused_global');
+  assert.equal(await rows(), start, 'nothing stored while the switch is off');
+  s.app.status = async () => ({ hub: { mode: 'on' } });
+  await setKill(s, true); // a tenant kill switch: the rate table is global, so the rate job still runs
+  const on = await runFxRefresh(s.app, src, () => day + 4 * HOUR);
+  assert.equal(on.ok, true);
+  assert.equal(await rows(), start + 1, 'the rate is stored with the tenant switch on');
+});
+
+test('R4-5 the rate job fails closed when the switch cannot be read', async () => {
+  const s = await setup();
+  s.app.status = async () => null;
+  const r = await runFxRefresh(s.app, { name: 'x', async fetch() { return { rates: { INR: 88 } }; } }, () => utcDayStart(s.now()) + 3 * HOUR);
+  assert.equal(r.skipped, 'status_unknown');
 });
 

@@ -9,7 +9,7 @@ import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
 import { resendMailer, fetchSend } from './invoice/delivery.js';
-import { runScheduledWork, callItsCreditSweep, runFxRefresh, cronJob } from './scheduled.js';
+import { runScheduledWork, callItsCreditSweep, runFxRefresh, cronJob, itsSweepAllowed } from './scheduled.js';
 
 export class MoneypennyDO extends DurableObject {
   constructor(ctx, env) {
@@ -54,15 +54,15 @@ export default {
   },
   // PAY-FIX-1 (C1, C2, round 3 M-4): the cron trigger runs ONE job per cron string (src/scheduled.js cronJob):
   //  - "*/5 * * * *": the game notices and the settle sweep inside the Durable Object, then the IT Services credit sweep.
-  //    While the off-switch (or a tenant's kill switch) stops the notices, the IT Services sweep is skipped too.
-  //  - "0 */6 * * *": the daily exchange-rate refresh inside the Durable Object.
+  //    While the global off-switch stops the notices, the IT Services sweep is skipped too. A tenant's kill switch does not skip it.
+  //  - "0 */6 * * *": the exchange-rate refresh (refreshRates, which keeps one good rate per UTC day) inside the Durable Object.
   //  - any other cron string: nothing runs, and the log says so.
   // Logs hold counts and status codes only (no keys, no addresses).
   scheduled(event, env, ctx) {
     const job = cronJob(event.cron);
     if (job === 'fx') {
       ctx.waitUntil(env.MNP.get(env.MNP.idFromName('main')).runFx().then(
-        (value) => console.log(JSON.stringify({ job: 'fx', ok: value?.ok === true, results: value?.results ? Object.keys(value.results).length : null })),
+        (value) => console.log(JSON.stringify({ job: 'fx', ok: value?.ok === true, skipped: value?.skipped ?? null, results: value?.results ? Object.keys(value.results).length : null })),
         () => console.log(JSON.stringify({ job: 'fx', ok: false, error: 'failed' })),
       ));
       return;
@@ -72,11 +72,10 @@ export default {
       return;
     }
     ctx.waitUntil((async () => {
-      // The notices first. If the off-switch stopped them, or a tenant's kill switch paused a tenant, the IT Services sweep is skipped too:
-      // that sweep is global and cannot be limited to one tenant (round 3 M-1).
+      // The notices first. Only the global off-switch skips the IT Services sweep (see itsSweepAllowed).
       const notices = await env.MNP.get(env.MNP.idFromName('main')).runScheduled().then((value) => ({ ok: true, value }), () => ({ ok: false }));
-      const stopped = notices.ok && (notices.value.skipped || notices.value.tenants_paused > 0);
-      const its = stopped ? { ok: false, reason: 'skipped_off_switch' } : await callItsCreditSweep(env).catch(() => ({ ok: false, reason: 'failed' }));
+      // Only the global stop skips the IT Services sweep. A tenant's kill switch never does (round 4, M-MP-2).
+      const its = (notices.ok && !itsSweepAllowed(notices.value)) ? { ok: false, reason: 'skipped_off_switch' } : await callItsCreditSweep(env).catch(() => ({ ok: false, reason: 'failed' }));
       console.log(JSON.stringify({
         job: 'scheduled',
         notices: notices.ok ? notices.value : { error: 'failed' },

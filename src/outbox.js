@@ -36,28 +36,36 @@ export async function addEndpoint(ctx, url, product = null) {
 
 /**
  * Sends due events. `send(url, {headers, body})` returns a Response-like {status, text()}. Retries with back-off, gives up after 10.
- * PAY-FIX-1 (MJ-2, MJ-3, round 3 M-2 and A2 MP-M1):
- * (a) an endpoint receives an event only when it has no product or the same product as the event;
- * (b) an event with no eligible endpoint is skipped for this run and stays pending (it never blocks later events);
+ * PAY-FIX-1 (MJ-2, MJ-3; rounds 3 and 4):
+ * (a) an endpoint receives an event only when it has no product or the same product as the event (aliases count);
+ * (b) only events that HAVE an eligible active endpoint are read from the outbox (the product filter is in the SQL), so events
+ *     with no eligible endpoint are never read and never occupy the batch, however many there are. They stay pending and cost nothing;
  * (c) each endpoint that gave an explicit ack is recorded (outbox_delivered), so a retry never sends it again;
  * (d) an endpoint acks only with HTTP 200 and a JSON body whose ok is true. Anything else is tried again later;
  * (e) `types` (optional list) limits the run to those event types. The cron uses ['game.paid'] only.
- * The batch looks at up to 10 x limit (at most 1000) due events, so eligible events behind ineligible ones are still reached.
  */
 export async function drain(ctx, send, { limit = 50, types = null } = {}) {
-  const typeSql = types ? ` AND type IN (${types.map(() => '?').join(',')})` : '';
-  const scan = Math.min(limit * 10, 1000);
-  const due = await ctx.db.all(
-    `SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ?${typeSql} ORDER BY created_at LIMIT ?`,
-    ctx.tenantId, ctx.now(), ...(types ?? []), scan,
-  );
   const eps = await ctx.db.all("SELECT * FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active'", ctx.tenantId);
+  if (!eps.length) return { sent: 0, tried: 0 };
+  // Which products an event may carry to reach an endpoint. An endpoint with no product takes every event: then no product filter.
+  const unbound = eps.some((ep) => ep.product == null);
+  const names = [...new Set(eps.flatMap((ep) => (ep.product == null ? [] : productNames(ep.product))))];
+  const params = [ctx.tenantId, ctx.now(), ...(types ?? [])];
+  let productSql = '';
+  if (!unbound) {
+    productSql = ` AND lower(trim(json_extract(payload, '$.product'))) IN (${names.map(() => '?').join(',')})`;
+    params.push(...names);
+  }
+  const typeSql = types ? ` AND type IN (${types.map(() => '?').join(',')})` : '';
+  const due = await ctx.db.all(
+    `SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ?${typeSql}${productSql} ORDER BY created_at LIMIT ?`,
+    ...params, limit,
+  );
   const work = [];
   for (const ev of due) {
-    if (work.length >= limit) break;
     const evProduct = productOfPayload(ev.payload);
     const mine = eps.filter((ep) => ep.product == null || sameProductName(ep.product, evProduct));
-    if (mine.length) work.push({ ev, mine }); // no eligible endpoint: skipped this run, still pending for a later endpoint
+    if (mine.length) work.push({ ev, mine });
   }
   let sent = 0;
   for (const { ev, mine } of work) {
@@ -113,5 +121,10 @@ function productOfPayload(payload) {
     return null;
   }
 }
+// Every name that resolves to the same product row as `name` (its key and its aliases), lower case. An unknown name is just itself.
+const productNames = (name) => {
+  const row = productRow(String(name));
+  return row ? [row.key, ...row.aliases].map((x) => String(x).toLowerCase()) : [String(name).trim().toLowerCase()];
+};
 // Two product names are the same product when they resolve to the same row of the product table (aliases count).
 const sameProductName = (a, b) => (productRow(String(a))?.key ?? String(a)) === (productRow(String(b))?.key ?? String(b));
