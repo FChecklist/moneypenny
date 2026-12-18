@@ -43,6 +43,9 @@ export async function addEndpoint(ctx, url, product = null) {
  * (c) each endpoint that gave an explicit ack is recorded (outbox_delivered), so a retry never sends it again;
  * (d) an endpoint acks only with HTTP 200 and a JSON body whose ok is true. Anything else is tried again later;
  * (e) `types` (optional list) limits the run to those event types. The cron uses ['game.paid'] only.
+ * (f) PAY-FIX-1 round 5 (PAY1-B4 M-MP-1): a failed event backs off and goes dead after 10 tries; the batch takes the untried events
+ *     first, so a backlog that keeps failing cannot hold back a newer event. Dead events are logged once (no migration needed:
+ *     the outbox table already has attempts, next_at and the 'failed' status).
  */
 export async function drain(ctx, send, { limit = 50, types = null } = {}) {
   const eps = await ctx.db.all("SELECT * FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active'", ctx.tenantId);
@@ -57,8 +60,12 @@ export async function drain(ctx, send, { limit = 50, types = null } = {}) {
     params.push(...names);
   }
   const typeSql = types ? ` AND type IN (${types.map(() => '?').join(',')})` : '';
+  // Order: events that have never failed come first, newest first; then the events that failed, least-tried first.
+  // Why: an event that keeps failing (for example a console that rejects it) must not fill the batch and hold back a newer,
+  // valid event (PAY1-B4 M-MP-1). Trade-off: an OLDER untried event waits behind newer untried ones; with a backlog of N untried
+  // events it can wait up to N / batch runs (5 minutes each). Real volume is a few game notices a day, so this is accepted.
   const due = await ctx.db.all(
-    `SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ?${typeSql}${productSql} ORDER BY created_at LIMIT ?`,
+    `SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ?${typeSql}${productSql} ORDER BY attempts ASC, created_at DESC, rowid DESC LIMIT ?`,
     ...params, limit,
   );
   const work = [];
@@ -90,8 +97,12 @@ export async function drain(ctx, send, { limit = 50, types = null } = {}) {
       await ctx.db.run("UPDATE outbox SET status = 'sent', attempts = attempts + 1 WHERE id = ?", ev.id);
       sent++;
     } else {
+      // Back-off doubles each time (2, 4, 8 ... minutes, capped at 6 hours). After 10 tries the event is dead ('failed'):
+      // it is no longer retried, and one log line says so (counts and the event type only: no addresses, no payload).
       const attempts = ev.attempts + 1;
-      await ctx.db.run('UPDATE outbox SET status = ?, attempts = ?, next_at = ?, last_error = ? WHERE id = ?', attempts >= 10 ? 'failed' : 'pending', attempts, ctx.now() + Math.min(2 ** attempts, 360) * MIN, err, ev.id);
+      const dead = attempts >= 10;
+      await ctx.db.run('UPDATE outbox SET status = ?, attempts = ?, next_at = ?, last_error = ? WHERE id = ?', dead ? 'failed' : 'pending', attempts, ctx.now() + Math.min(2 ** attempts, 360) * MIN, err, ev.id);
+      if (dead) console.log(JSON.stringify({ job: 'outbox', event: 'dead', type: ev.type, attempts }));
     }
   }
   return { sent, tried: work.length };

@@ -117,7 +117,8 @@ export async function callItsCreditSweep(env, fetchFn = globalThis.fetch) {
 /**
  * The daily-rate job of the 6-hourly cron (PAY-FIX-1, round 3 M-4): refreshes the exchange rate through the existing refreshRates.
  * The source defaults to the production source (src/fx-sources.js): er-api first, fawaz as the fallback. That is the same chain as the
- * live refreshFx of moneypenny PR 17 (commit d2d5fd2: refreshRates(db, chainSource(erApiSource(), fawazSource()), now)). Returns
+ * 12 Dec 2026 deploy (moneypenny PR 17 head b434a07: worker.js refreshFx = refreshRates(db, chainSource(erApiSource(), fawazSource()), now)).
+ * The wiring file differs (that deploy used src/cron.js; this code uses this file), the rate function and the chain are the same. Returns
  * refreshRates' own answer (ok, results), or {ok:false, skipped} while the Hub switch stops it.
  */
 export async function runFxRefresh(app, source = productionSource(), now = () => Date.now()) {
