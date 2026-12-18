@@ -348,6 +348,10 @@
       "status": 409,
       "meaning": "The price has changed."
     },
+    "product_mismatch": {
+      "status": 403,
+      "meaning": "This key is for another product."
+    },
     "purchase_expired": {
       "status": 409,
       "meaning": "These credits have ended."
@@ -403,6 +407,10 @@
     "status_unknown": {
       "status": 503,
       "meaning": "AI access needs an off-switch source and none is set."
+    },
+    "tenant_required": {
+      "status": 400,
+      "meaning": "More than one tenant exists, so send tenant_id to say which tenant the key is for."
     },
     "too_large": {
       "status": 413,

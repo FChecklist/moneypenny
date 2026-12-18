@@ -19,6 +19,11 @@ MNP_STATUS_URL = "https://veridian-api-hub.pages.dev/status.json"
 ITS_BASE_URL = "https://itservices-rajat-agarwal.pages.dev"
 ITS_SITE = "moneypenny.corporatetambola.com"
 
+# PAY-FIX-1 (C1, C2, 18 Dec 2026): the cron trigger. Every 5 minutes scheduled() sends the due game notices, runs the settle sweep
+# and asks IT Services to deliver captured credit payments not yet delivered (src/worker.js, src/scheduled.js). Idempotent.
+[triggers]
+crons = ["*/5 * * * *"]
+
 [[durable_objects.bindings]]
 name = "MNP"
 class_name = "MoneypennyDO"

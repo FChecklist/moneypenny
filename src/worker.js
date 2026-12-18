@@ -9,11 +9,14 @@ import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
 import { resendMailer, fetchSend } from './invoice/delivery.js';
+import { runScheduledWork, callItsCreditSweep } from './scheduled.js';
 
 export class MoneypennyDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.app = null;
+    // PAY-FIX-1 (C1): scheduled runs queue up behind each other inside this one object, so two runs never overlap
+    this.queue = Promise.resolve();
     ctx.blockConcurrencyWhile(async () => {
       const db = doDb(ctx.storage);
       ctx.storage.transactionSync(() => migrate(db, MIGRATIONS)); // a half-applied migration is rolled back
@@ -24,11 +27,18 @@ export class MoneypennyDO extends DurableObject {
   fetch(request) {
     return this.app.fetch(request);
   }
-  // Sends the invoice webhooks and e-mails that are due, for every tenant. Called by the Worker's scheduled() below.
+  // Sends the invoice webhooks and e-mails that are due, for every tenant. Not run by the cron (the owner has not chosen that yet); POST /v1/admin/invoices/deliver does the same.
   async deliverInvoices() {
     const out = [];
     for (const t of await this.app.db.all('SELECT id FROM tenant')) out.push(await this.app.deliverInvoices(t.id));
     return out;
+  }
+  // PAY-FIX-1 (C1): the 5-minute cron's job inside the object: game notices (outbox drain) and the settle sweep, for every tenant.
+  // Each run waits for the one before it to finish, so the drain never sends the same event twice at the same time.
+  runScheduled() {
+    const run = this.queue.then(() => runScheduledWork(this.app, { send: fetchSend() }));
+    this.queue = run.catch(() => {});
+    return run;
   }
 }
 
@@ -36,9 +46,21 @@ export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
-  // Not scheduled yet: add a [triggers] crons line to wrangler.toml when the owner wants invoice delivery to run by itself
-  // (until then POST /v1/admin/invoices/deliver does the same).
+  // PAY-FIX-1 (C1, C2): the cron trigger (wrangler.toml [triggers], every 5 minutes) runs two independent jobs.
+  // 1) inside the Durable Object: the game notices and the settle sweep (src/scheduled.js runScheduledWork).
+  // 2) IT Services' credit outbox: asks /api/pay/credit-outbox-run on IT Services to deliver captured credit payments it has not delivered yet.
+  // One job failing never stops the other. Logs hold counts and status codes only (no keys, no addresses).
   scheduled(event, env, ctx) {
-    ctx.waitUntil(env.MNP.get(env.MNP.idFromName('main')).deliverInvoices());
+    ctx.waitUntil((async () => {
+      const [notices, its] = await Promise.allSettled([
+        env.MNP.get(env.MNP.idFromName('main')).runScheduled(),
+        callItsCreditSweep(env),
+      ]);
+      console.log(JSON.stringify({
+        job: 'scheduled',
+        notices: notices.status === 'fulfilled' ? notices.value : { error: 'failed' },
+        its_credit_sweep: its.status === 'fulfilled' ? its.value : { ok: false, reason: 'failed' },
+      }));
+    })());
   },
 };

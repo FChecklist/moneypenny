@@ -1,0 +1,121 @@
+// PAY-FIX-1 (C1, C2), Moneypenny 0.5.6, 18 Dec 2026.
+// C1: the "game is paid" notice is sent by the scheduled run (outbox drain), once, and a second run sends nothing.
+// C2: the scheduled run asks IT Services to deliver captured credit payments, and a failure is never counted as success.
+// Also checks that wrangler.toml has the 5-minute cron trigger. Each test fails on the 0.5.5 code (no scheduled work, no trigger).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setup, HOUR } from './helpers.js';
+import { addEndpoint, emit } from '../src/outbox.js';
+import { runScheduledWork, callItsCreditSweep } from '../src/scheduled.js';
+
+const ENDPOINT = 'https://console.example.com/mnp/hook';
+
+/** Adds one game notice and one console endpoint for the demo tenant. Returns the setup and the context used. */
+async function withPaidNotice() {
+  const s = await setup();
+  const ctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(ctx, ENDPOINT);
+  await emit(ctx, 'game.paid', { game_ref: 'G-SCHED-1', product: 'housie', item: 'game_standard' });
+  return s;
+}
+
+/** A fake console: records every call and answers with the status we give it. */
+function recordingSend(status = 200) {
+  const calls = [];
+  const send = async (url, { body }) => {
+    calls.push({ url, type: JSON.parse(body).type });
+    return { status };
+  };
+  return { calls, send };
+}
+
+test('C1-1 the scheduled run sends the game.paid notice once, and a second run sends nothing more', async () => {
+  const s = await withPaidNotice();
+  const rec = recordingSend(200);
+  const first = await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  const second = await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  const paid = rec.calls.filter((c) => c.type === 'game.paid');
+  assert.equal(paid.length, 1, 'the notice must be sent exactly once across two runs');
+  assert.equal(paid[0].url, ENDPOINT);
+  assert.equal(first.notices_sent, 1);
+  assert.equal(second.notices_sent, 0);
+  const row = await s.db.first("SELECT status FROM outbox WHERE type = 'game.paid'");
+  assert.equal(row.status, 'sent');
+});
+
+test('C1-2 a failed notice is never counted as sent, and it is tried again later', async () => {
+  const s = await withPaidNotice();
+  const bad = recordingSend(500);
+  const r1 = await runScheduledWork(s.app, { send: bad.send, now: s.now });
+  assert.equal(r1.notices_sent, 0, 'a 500 answer is not a success');
+  const row1 = await s.db.first("SELECT status, attempts FROM outbox WHERE type = 'game.paid'");
+  assert.equal(row1.status, 'pending');
+  assert.equal(row1.attempts, 1);
+  // a later run, after the back-off, sends it for real
+  const good = recordingSend(200);
+  const r2 = await runScheduledWork(s.app, { send: good.send, now: () => s.now() + HOUR });
+  assert.equal(r2.notices_sent, 1);
+  assert.equal(good.calls.filter((c) => c.type === 'game.paid').length, 1);
+});
+
+test('C1-3 the run summary holds counts only (no address, key or secret)', async () => {
+  const s = await withPaidNotice();
+  const summary = await runScheduledWork(s.app, { send: recordingSend(200).send, now: s.now });
+  const text = JSON.stringify(summary);
+  assert.ok(!text.includes('console.example.com'));
+  assert.ok(!text.includes(s.master));
+  assert.deepEqual(Object.keys(summary).sort(), ['notice_errors', 'notices_sent', 'notices_tried', 'sweep_errors', 'tenants']);
+});
+
+test('C2-1 the IT Services sweep is called with the reconcile key header and counts as success only on 200 ok', async () => {
+  const seen = [];
+  const fetchFn = async (url, init) => {
+    seen.push({ url, method: init.method, key: init.headers['x-reconcile-key'] });
+    return new Response(JSON.stringify({ ok: true, queued: 0, sent: 1, dead_total: 0 }), { status: 200 });
+  };
+  const r = await callItsCreditSweep({ ITS_BASE_URL: 'https://its.example.com/', RECONCILE_KEY: 'test-only-key' }, fetchFn);
+  assert.equal(r.ok, true);
+  assert.equal(seen[0].url, 'https://its.example.com/api/pay/credit-outbox-run');
+  assert.equal(seen[0].method, 'POST');
+  assert.equal(seen[0].key, 'test-only-key');
+});
+
+test('C2-2 a 503 "credit_push_dead" answer is not a success', async () => {
+  const fetchFn = async () => new Response(JSON.stringify({ ok: false, alert: 'credit_push_dead', dead_total: 2 }), { status: 503 });
+  const r = await callItsCreditSweep({ ITS_BASE_URL: 'https://its.example.com', RECONCILE_KEY: 'k' }, fetchFn);
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 503);
+  assert.equal(r.dead_total, 2);
+});
+
+test('C2-3 with the key or the URL missing, nothing is called and nothing is counted', async () => {
+  let called = 0;
+  const fetchFn = async () => { called++; return new Response('{}', { status: 200 }); };
+  assert.deepEqual(await callItsCreditSweep({ ITS_BASE_URL: 'https://its.example.com' }, fetchFn), { ok: false, reason: 'not_configured' });
+  assert.deepEqual(await callItsCreditSweep({ RECONCILE_KEY: 'k' }, fetchFn), { ok: false, reason: 'not_configured' });
+  assert.equal(called, 0);
+});
+
+test('C2-4 a network error is reported as not ok, and the thrown message is not returned', async () => {
+  const fetchFn = async () => { throw new Error('socket to its.example.com with key k failed'); };
+  const r = await callItsCreditSweep({ ITS_BASE_URL: 'https://its.example.com', RECONCILE_KEY: 'k' }, fetchFn);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, 'unreachable');
+  assert.ok(!JSON.stringify(r).includes('socket'));
+});
+
+test('C1-4 wrangler.toml has the 5-minute cron trigger', () => {
+  const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(toml, /\[triggers\][\s\S]*crons\s*=\s*\["\*\/5 \* \* \* \*"\]/);
+});
+
+test('C1-5 the scheduled entry point is wired to the scheduled run and the IT Services call (text check of worker.js)', () => {
+  const src = readFileSync(new URL('../src/worker.js', import.meta.url), 'utf8');
+  assert.match(src, /scheduled\(event, env, ctx\)/);
+  assert.match(src, /runScheduled\(\)/);
+  assert.match(src, /callItsCreditSweep\(env\)/);
+  const body = src.split('scheduled(event, env, ctx)')[1] ?? '';
+  assert.ok(!body.includes('deliverInvoices'), 'the cron must not start invoice delivery (the owner has not chosen that yet)');
+});
+
