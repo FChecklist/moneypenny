@@ -49,6 +49,7 @@ export const SCHEMA = {
   gst_rate_bps: { type: 'intnull', def: null, min: 0, max: 10000, doc: 'GST rate on conversions in basis points. Recorded on entries; unset = none.' },
   tds_rate_bps: { type: 'intnull', def: null, min: 0, max: 10000, doc: 'TDS rate in basis points. Must be set (by the CA) before conversion can be used.' },
   refund_money_enabled: { type: 'bool', def: 0, doc: 'Allow refunds of the money paid for unspent bought credits.' },
+  product_binding_enforced: { type: 'bool', def: 0, doc: 'PAY-FIX-1: when on, a key bound to one product is refused (403) for another product. Off by default; the owner lists bindings first (GET /v1/admin/key_bindings).' },
   blocked_email_domains: { type: 'domains', def: ['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'yopmail.com', 'trashmail.com'], doc: 'Throw-away e-mail domains that earn nothing.' },
   account_events_per_day: { type: 'int', def: 20, min: 1, max: 100000, doc: 'Earning events counted per person per 24 hours.' },
   new_accounts_per_hour: { type: 'int', def: 100, min: 1, max: 1000000, doc: 'New people created by earning events per hour.' },

@@ -19,6 +19,12 @@ MNP_STATUS_URL = "https://veridian-api-hub.pages.dev/status.json"
 ITS_BASE_URL = "https://itservices-rajat-agarwal.pages.dev"
 ITS_SITE = "moneypenny.corporatetambola.com"
 
+# PAY-FIX-1 (C1, C2, 18 Dec 2026; round 3 M-4, 19 Dec): two cron strings. "*/5 * * * *": game notices, settle sweep, IT Services credit sweep.
+# "0 */6 * * *": the daily exchange-rate refresh (the live FX cron recorded on 12 Dec 2026). Each string runs one job (src/scheduled.js cronJob).
+# The live trigger set is UNVERIFIED: check it before deploy (CHANGELOG owner checklist, step 1).
+[triggers]
+crons = ["*/5 * * * *", "0 */6 * * *"]
+
 [[durable_objects.bindings]]
 name = "MNP"
 class_name = "MoneypennyDO"

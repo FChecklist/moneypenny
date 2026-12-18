@@ -42,5 +42,6 @@ export async function authenticate(ctx, headers, method, pathQuery, rawBody, rat
   const r = await ctx.db.first('SELECT n FROM rate_limit WHERE key_id = ? AND window = ?', keyId, win);
   const limit = await rateLimitFor(row.tenant_id, row.scope);
   if (r.n > limit) return { limited: true }; // returned (not thrown) so the counter is kept
-  return { tenantId: row.tenant_id, scope: row.scope, keyId };
+  // PAY-FIX-1 (M1): the product this key is bound to (null = not bound). api.js refuses a request for another product.
+  return { tenantId: row.tenant_id, scope: row.scope, keyId, product: row.product ?? null };
 }

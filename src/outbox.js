@@ -1,6 +1,7 @@
 // Event outbox. Events are written in the same transaction as the money change.
 // A separate drain step delivers them (signed) to the tenant's webhook endpoints.
 import { newId, hmacHex, ApiError, MIN } from './util.js';
+import { productRow } from './invoice/products.js';
 
 export async function emit(ctx, type, payload) {
   const id = newId('evt');
@@ -33,22 +34,53 @@ export async function addEndpoint(ctx, url, product = null) {
   return { id, secret: await webhookSecret(ctx.master, id) };
 }
 
-/** Sends due events. `send(url, {headers, body})` returns {status}. Retries with back-off, gives up after 10. */
-export async function drain(ctx, send, { limit = 50 } = {}) {
-  const due = await ctx.db.all("SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ? ORDER BY created_at LIMIT ?", ctx.tenantId, ctx.now(), limit);
-  let sent = 0;
+/**
+ * Sends due events. `send(url, {headers, body})` returns a Response-like {status, text()}. Retries with back-off, gives up after 10.
+ * PAY-FIX-1 (MJ-2, MJ-3; rounds 3 and 4):
+ * (a) an endpoint receives an event only when it has no product or the same product as the event (aliases count);
+ * (b) only events that HAVE an eligible active endpoint are read from the outbox (the product filter is in the SQL), so events
+ *     with no eligible endpoint are never read and never occupy the batch, however many there are. They stay pending and cost nothing;
+ * (c) each endpoint that gave an explicit ack is recorded (outbox_delivered), so a retry never sends it again;
+ * (d) an endpoint acks only with HTTP 200 and a JSON body whose ok is true. Anything else is tried again later;
+ * (e) `types` (optional list) limits the run to those event types. The cron uses ['game.paid'] only.
+ */
+export async function drain(ctx, send, { limit = 50, types = null } = {}) {
+  const eps = await ctx.db.all("SELECT * FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active'", ctx.tenantId);
+  if (!eps.length) return { sent: 0, tried: 0 };
+  // Which products an event may carry to reach an endpoint. An endpoint with no product takes every event: then no product filter.
+  const unbound = eps.some((ep) => ep.product == null);
+  const names = [...new Set(eps.flatMap((ep) => (ep.product == null ? [] : productNames(ep.product))))];
+  const params = [ctx.tenantId, ctx.now(), ...(types ?? [])];
+  let productSql = '';
+  if (!unbound) {
+    productSql = ` AND lower(trim(json_extract(payload, '$.product'))) IN (${names.map(() => '?').join(',')})`;
+    params.push(...names);
+  }
+  const typeSql = types ? ` AND type IN (${types.map(() => '?').join(',')})` : '';
+  const due = await ctx.db.all(
+    `SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ?${typeSql}${productSql} ORDER BY created_at LIMIT ?`,
+    ...params, limit,
+  );
+  const work = [];
   for (const ev of due) {
-    const eps = await ctx.db.all("SELECT * FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active'", ev.tenant_id);
-    if (!eps.length) continue; // nowhere to send yet; keep it
+    const evProduct = productOfPayload(ev.payload);
+    const mine = eps.filter((ep) => ep.product == null || sameProductName(ep.product, evProduct));
+    if (mine.length) work.push({ ev, mine });
+  }
+  let sent = 0;
+  for (const { ev, mine } of work) {
     const body = JSON.stringify({ id: ev.id, type: ev.type, created_at: ev.created_at, data: JSON.parse(ev.payload) });
     let ok = true;
     let err = null;
-    for (const ep of eps) {
+    for (const ep of mine) {
+      const done = await ctx.db.first('SELECT 1 x FROM outbox_delivered WHERE event_id = ? AND endpoint_id = ?', ev.id, ep.id);
+      if (done) continue; // this endpoint already acked this event: never send it again
       const ts = String(ctx.now());
       const sig = await hmacHex(await webhookSecret(ctx.master, ep.id), `${ts}.${body}`);
       try {
         const r = await send(ep.url, { headers: { 'content-type': 'application/json', 'x-mnp-event-id': ev.id, 'x-mnp-timestamp': ts, 'x-mnp-signature': sig }, body });
-        if (r.status < 200 || r.status >= 300) throw new Error(`status ${r.status}`);
+        if (!(await explicitAck(r))) throw new Error(`no ack (status ${r.status})`);
+        await ctx.db.run('INSERT OR IGNORE INTO outbox_delivered (event_id, endpoint_id, delivered_at) VALUES (?,?,?)', ev.id, ep.id, ctx.now());
       } catch (e) {
         ok = false;
         err = String(e.message).slice(0, 200);
@@ -62,5 +94,37 @@ export async function drain(ctx, send, { limit = 50 } = {}) {
       await ctx.db.run('UPDATE outbox SET status = ?, attempts = ?, next_at = ?, last_error = ? WHERE id = ?', attempts >= 10 ? 'failed' : 'pending', attempts, ctx.now() + Math.min(2 ** attempts, 360) * MIN, err, ev.id);
     }
   }
-  return { sent, tried: due.length };
+  return { sent, tried: work.length };
 }
+
+// The receiver's explicit ack: HTTP 200 AND a JSON body with ok:true. A 200 with an empty or other body is not an ack.
+async function explicitAck(r) {
+  if (!r || r.status !== 200) return false;
+  let text = '';
+  try {
+    text = typeof r.text === 'function' ? await r.text() : String(r.body ?? '');
+  } catch {
+    return false;
+  }
+  try {
+    return JSON.parse(text)?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
+// The product an event belongs to (game events carry `product` in their payload). null when the event names none.
+function productOfPayload(payload) {
+  try {
+    return JSON.parse(payload).product ?? null;
+  } catch {
+    return null;
+  }
+}
+// Every name that resolves to the same product row as `name` (its key and its aliases), lower case. An unknown name is just itself.
+const productNames = (name) => {
+  const row = productRow(String(name));
+  return row ? [row.key, ...row.aliases].map((x) => String(x).toLowerCase()) : [String(name).trim().toLowerCase()];
+};
+// Two product names are the same product when they resolve to the same row of the product table (aliases count).
+const sameProductName = (a, b) => (productRow(String(a))?.key ?? String(a)) === (productRow(String(b))?.key ?? String(b));

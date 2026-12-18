@@ -432,7 +432,7 @@ test('GE1: the game receives a signed game.paid event whose id never changes, ho
   await start(s);
   const sent = [];
   const ctx = { ...s.ctx(), master: s.master };
-  const flaky = async (url, init) => { sent.push({ url, ...init }); return { status: JSON.parse(init.body).type === 'game.paid' && sent.filter((x) => JSON.parse(x.body).type === 'game.paid').length === 1 ? 500 : 200 }; }; // the first try of game.paid fails: it is sent again
+  const flaky = async (url, init) => { sent.push({ url, ...init }); const bad = JSON.parse(init.body).type === 'game.paid' && sent.filter((x) => JSON.parse(x.body).type === 'game.paid').length === 1; return bad ? { status: 500 } : { status: 200, text: async () => '{"ok":true}' }; }; // PAY-FIX-1: an ack needs 200 and ok:true // the first try of game.paid fails: it is sent again
   await drain(ctx, flaky);
   s.clock.t += 10 * MIN;
   await drain(ctx, flaky);
