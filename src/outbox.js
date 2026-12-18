@@ -35,35 +35,43 @@ export async function addEndpoint(ctx, url, product = null) {
 }
 
 /**
- * Sends due events. `send(url, {headers, body})` returns {status}. Retries with back-off, gives up after 10.
- * PAY-FIX-1 (MJ-2, MJ-3): (a) an endpoint receives an event only when it has no product or the same product as the event;
- * (b) each endpoint that answered 200 is recorded (outbox_delivered), so a retry never sends it again;
- * (c) only HTTP 200 counts as delivered: any other answer (202 = "not done", 5xx, network error) is tried again later;
- * (d) `types` (optional list) limits the run to those event types. The cron uses ['game.paid'] only.
+ * Sends due events. `send(url, {headers, body})` returns a Response-like {status, text()}. Retries with back-off, gives up after 10.
+ * PAY-FIX-1 (MJ-2, MJ-3, round 3 M-2 and A2 MP-M1):
+ * (a) an endpoint receives an event only when it has no product or the same product as the event;
+ * (b) an event with no eligible endpoint is skipped for this run and stays pending (it never blocks later events);
+ * (c) each endpoint that gave an explicit ack is recorded (outbox_delivered), so a retry never sends it again;
+ * (d) an endpoint acks only with HTTP 200 and a JSON body whose ok is true. Anything else is tried again later;
+ * (e) `types` (optional list) limits the run to those event types. The cron uses ['game.paid'] only.
+ * The batch looks at up to 10 x limit (at most 1000) due events, so eligible events behind ineligible ones are still reached.
  */
 export async function drain(ctx, send, { limit = 50, types = null } = {}) {
   const typeSql = types ? ` AND type IN (${types.map(() => '?').join(',')})` : '';
+  const scan = Math.min(limit * 10, 1000);
   const due = await ctx.db.all(
     `SELECT * FROM outbox WHERE tenant_id = ? AND status = 'pending' AND next_at <= ?${typeSql} ORDER BY created_at LIMIT ?`,
-    ctx.tenantId, ctx.now(), ...(types ?? []), limit,
+    ctx.tenantId, ctx.now(), ...(types ?? []), scan,
   );
-  let sent = 0;
+  const eps = await ctx.db.all("SELECT * FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active'", ctx.tenantId);
+  const work = [];
   for (const ev of due) {
-    const eps = await ctx.db.all("SELECT * FROM webhook_endpoint WHERE tenant_id = ? AND status = 'active'", ev.tenant_id);
+    if (work.length >= limit) break;
     const evProduct = productOfPayload(ev.payload);
     const mine = eps.filter((ep) => ep.product == null || sameProductName(ep.product, evProduct));
-    if (!mine.length) continue; // nowhere to send yet (or no endpoint for this product): keep it
+    if (mine.length) work.push({ ev, mine }); // no eligible endpoint: skipped this run, still pending for a later endpoint
+  }
+  let sent = 0;
+  for (const { ev, mine } of work) {
     const body = JSON.stringify({ id: ev.id, type: ev.type, created_at: ev.created_at, data: JSON.parse(ev.payload) });
     let ok = true;
     let err = null;
     for (const ep of mine) {
       const done = await ctx.db.first('SELECT 1 x FROM outbox_delivered WHERE event_id = ? AND endpoint_id = ?', ev.id, ep.id);
-      if (done) continue; // this endpoint already answered 200 for this event: never send it again
+      if (done) continue; // this endpoint already acked this event: never send it again
       const ts = String(ctx.now());
       const sig = await hmacHex(await webhookSecret(ctx.master, ep.id), `${ts}.${body}`);
       try {
         const r = await send(ep.url, { headers: { 'content-type': 'application/json', 'x-mnp-event-id': ev.id, 'x-mnp-timestamp': ts, 'x-mnp-signature': sig }, body });
-        if (r.status !== 200) throw new Error(`status ${r.status}`); // 202 and 201 are not "done": the receiver must say 200
+        if (!(await explicitAck(r))) throw new Error(`no ack (status ${r.status})`);
         await ctx.db.run('INSERT OR IGNORE INTO outbox_delivered (event_id, endpoint_id, delivered_at) VALUES (?,?,?)', ev.id, ep.id, ctx.now());
       } catch (e) {
         ok = false;
@@ -78,7 +86,23 @@ export async function drain(ctx, send, { limit = 50, types = null } = {}) {
       await ctx.db.run('UPDATE outbox SET status = ?, attempts = ?, next_at = ?, last_error = ? WHERE id = ?', attempts >= 10 ? 'failed' : 'pending', attempts, ctx.now() + Math.min(2 ** attempts, 360) * MIN, err, ev.id);
     }
   }
-  return { sent, tried: due.length };
+  return { sent, tried: work.length };
+}
+
+// The receiver's explicit ack: HTTP 200 AND a JSON body with ok:true. A 200 with an empty or other body is not an ack.
+async function explicitAck(r) {
+  if (!r || r.status !== 200) return false;
+  let text = '';
+  try {
+    text = typeof r.text === 'function' ? await r.text() : String(r.body ?? '');
+  } catch {
+    return false;
+  }
+  try {
+    return JSON.parse(text)?.ok === true;
+  } catch {
+    return false;
+  }
 }
 
 // The product an event belongs to (game events carry `product` in their payload). null when the event names none.

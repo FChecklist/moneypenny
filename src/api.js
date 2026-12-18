@@ -189,8 +189,11 @@ export function createApp({ db, master, now = Date.now, rail = stubRail, status 
         if (stop) throw new ApiError(503, stop.code, stop.message);
       }
 
-      // PAY-FIX-1 (M1): a key bound to one product may act only for that product. The product is read from the body, or from the
-      // query string for GET routes. Aliases count (a product's other names resolve to the same product). Unbound keys are not checked.
+      // PAY-FIX-1 (M1, round 3 M-3): the product check below runs only when the owner has switched product_binding_enforced ON
+      // (default OFF). When it is on: a bound key is refused for another product named in the body or query, and for a game_pay
+      // route that names its game by order_ref. Unbound keys are never checked. NOT covered, even when the setting is on:
+      // spend (reserve, reserve_item, capture, release), refund, payment_confirmed, link routes that name a token (GET link,
+      // link/start), and any route that names only a hold, order_id or payment id.
       let body = {};
       if (method !== 'GET') {
         try {

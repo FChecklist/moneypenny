@@ -1,16 +1,30 @@
-// Project MNP (Moneypenny), version 0.5.6, change PAY-FIX-1 (findings C1 and C2), 18 Dec 2026.
+// Project MNP (Moneypenny), version 0.5.7, change PAY-FIX-1 (findings C1, C2; round 3 M-1 to M-4), 19 Dec 2026.
 // Purpose: the scheduled work that the Worker's cron trigger runs every 5 minutes (wrangler.toml [triggers]).
 // It reuses the existing code and builds nothing new:
 //   1. the event outbox drain (outbox.js drain): sends the due events, such as the "game.paid" notice to the console;
 //   2. the admin sweep (admin.js sweep): the same work the admin route runs, which retries games whose credits arrived but are not paid yet;
 //   3. the call to IT Services that delivers captured credit payments it has not delivered yet (its route
-//      /api/pay/credit-outbox-run, which only holds RECONCILE_KEY on its side).
+//      /api/pay/credit-outbox-run, which only holds RECONCILE_KEY on its side);
+//   4. (a separate cron, every 6 hours) the daily exchange-rate refresh, runFxRefresh (the same refreshRates the code already has).
+// The cron string decides which job runs (cronJob). A cron string this file does not know runs nothing.
 // Why it is safe to run again and again: an endpoint that answered 200 is recorded and never sent that event again (outbox_delivered);
 // an event is marked "sent" only when every endpoint for it has answered 200; a game that is already paid is never tried again.
 // A repeated payment call to Moneypenny from IT Services is not credited twice: Moneypenny ignores a payment it has already accepted.
 import { drain } from './outbox.js';
 import { sweep } from './admin.js';
 import { checkStatus } from './status.js';
+import { getSettings } from './settings.js';
+import { refreshRates } from './fx.js';
+import { productionSource } from './fx-sources.js';
+
+// The cron strings in wrangler.toml [triggers]. Each one runs exactly one job.
+export const CRON_NOTICES = '*/5 * * * *';
+export const CRON_FX = '0 */6 * * *'; // every 6 hours, as the 12 Dec 2026 deploy recorded (exact minute: UNVERIFIED against the live trigger set)
+export function cronJob(cron) {
+  if (cron === CRON_NOTICES) return 'notices';
+  if (cron === CRON_FX) return 'fx';
+  return null;
+}
 
 // The event types the cron sends. Only the game notice for now (PAY-FIX-1, MJ-2): money events (refunds, conversions) stay manual until reviewed.
 export const NOTICE_TYPES = ['game.paid'];
@@ -26,7 +40,7 @@ export const ITS_TIMEOUT_MS = 20000;
  * A failed send is counted as failed, never as sent. While the off-switch is not "on", returns {skipped: <reason>} and does nothing.
  */
 export async function runScheduledWork(app, { send, now = () => Date.now(), limit = NOTICE_BATCH, types = NOTICE_TYPES } = {}) {
-  const summary = { skipped: null, tenants: 0, notices_sent: 0, notices_tried: 0, notice_errors: 0, sweep_errors: 0 };
+  const summary = { skipped: null, tenants: 0, tenants_paused: 0, notices_sent: 0, notices_tried: 0, notice_errors: 0, sweep_errors: 0 };
   // MJ-1: the global off-switch (the Hub status file) stops the cron exactly as it stops the HTTP routes.
   // If the switch cannot be read, the same rule applies: nothing runs (fail closed). Nothing is sent or swept while stopped.
   if (app.status) {
@@ -38,6 +52,13 @@ export async function runScheduledWork(app, { send, now = () => Date.now(), limi
     summary.tenants++;
     // The same context shape the admin route builds, so the sweep behaves exactly as it does when an admin calls it.
     const ctx = { db: app.db, tenantId: t.id, now, master: app.master, rail: app.rail, requireRate: app.requireRate, allowStubRate: app.allowStubRate, app, publicUrl: app.publicUrl, setAfter: () => {}, opAllowed: null, cache: app.cache, scope: 'admin', actor: 'scheduler', keyId: null, callerType: 'system', idem: null, _settings: null };
+    // Round 3 (M-1): the tenant's own kill switch stops this tenant exactly as the HTTP routes refuse it (src/api.js: every call
+    // except admin keys). A stopped tenant gets no notice and no sweep. Other tenants are not affected.
+    const set = await getSettings(ctx);
+    if (set.kill_switch) {
+      summary.tenants_paused++;
+      continue;
+    }
     try {
       const d = await drain(ctx, send, { limit, types }); // a failed send stays "pending" and is retried later with back-off
       summary.notices_sent += d.sent;
@@ -63,6 +84,8 @@ export async function runScheduledWork(app, { send, now = () => Date.now(), limi
 export async function callItsCreditSweep(env, fetchFn = globalThis.fetch) {
   // Without the URL or the key this call does nothing. The owner must set RECONCILE_KEY on this Worker (same value as on IT Services).
   if (!env.ITS_BASE_URL || !env.RECONCILE_KEY) return { ok: false, reason: 'not_configured' };
+  // the key is sent in a header, so the address must be https (B2 m-6)
+  if (!String(env.ITS_BASE_URL).startsWith('https://')) return { ok: false, reason: 'not_https' };
   try {
     const res = await fetchFn(String(env.ITS_BASE_URL).replace(/\/$/, '') + '/api/pay/credit-outbox-run', {
       method: 'POST',
@@ -74,4 +97,12 @@ export async function callItsCreditSweep(env, fetchFn = globalThis.fetch) {
   } catch {
     return { ok: false, reason: 'unreachable' };
   }
+}
+
+/**
+ * The daily-rate job of the 6-hourly cron (PAY-FIX-1, round 3 M-4): refreshes the exchange rate through the existing refreshRates.
+ * The source defaults to the production source (src/fx-sources.js). Returns refreshRates' own answer (ok, results).
+ */
+export async function runFxRefresh(app, source = productionSource(), now = () => Date.now()) {
+  return refreshRates(app.db, source, now());
 }

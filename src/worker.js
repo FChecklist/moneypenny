@@ -9,7 +9,7 @@ import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
 import { urlStatus } from './status.js';
 import { resendMailer, fetchSend } from './invoice/delivery.js';
-import { runScheduledWork, callItsCreditSweep } from './scheduled.js';
+import { runScheduledWork, callItsCreditSweep, runFxRefresh, cronJob } from './scheduled.js';
 
 export class MoneypennyDO extends DurableObject {
   constructor(ctx, env) {
@@ -40,22 +40,43 @@ export class MoneypennyDO extends DurableObject {
     this.queue = run.catch(() => {});
     return run;
   }
+  // PAY-FIX-1 (round 3 M-4): the 6-hourly job, the daily exchange-rate refresh. Queued behind the notices like every other run.
+  runFx() {
+    const run = this.queue.then(() => runFxRefresh(this.app));
+    this.queue = run.catch(() => {});
+    return run;
+  }
 }
 
 export default {
   fetch(request, env) {
     return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
-  // PAY-FIX-1 (C1, C2): the cron trigger (wrangler.toml [triggers], every 5 minutes) runs two independent jobs.
-  // 1) inside the Durable Object: the game notices and the settle sweep (src/scheduled.js runScheduledWork).
-  // 2) IT Services' credit outbox: asks /api/pay/credit-outbox-run on IT Services to deliver captured credit payments it has not delivered yet.
-  // One job failing never stops the other. Logs hold counts and status codes only (no keys, no addresses).
+  // PAY-FIX-1 (C1, C2, round 3 M-4): the cron trigger runs ONE job per cron string (src/scheduled.js cronJob):
+  //  - "*/5 * * * *": the game notices and the settle sweep inside the Durable Object, then the IT Services credit sweep.
+  //    While the off-switch (or a tenant's kill switch) stops the notices, the IT Services sweep is skipped too.
+  //  - "0 */6 * * *": the daily exchange-rate refresh inside the Durable Object.
+  //  - any other cron string: nothing runs, and the log says so.
+  // Logs hold counts and status codes only (no keys, no addresses).
   scheduled(event, env, ctx) {
+    const job = cronJob(event.cron);
+    if (job === 'fx') {
+      ctx.waitUntil(env.MNP.get(env.MNP.idFromName('main')).runFx().then(
+        (value) => console.log(JSON.stringify({ job: 'fx', ok: value?.ok === true, results: value?.results ? Object.keys(value.results).length : null })),
+        () => console.log(JSON.stringify({ job: 'fx', ok: false, error: 'failed' })),
+      ));
+      return;
+    }
+    if (job !== 'notices') {
+      console.log(JSON.stringify({ job: 'unknown_cron', cron: String(event.cron) }));
+      return;
+    }
     ctx.waitUntil((async () => {
-      // The notices first. If the off-switch stopped them (skipped), the IT Services sweep is stopped too (MJ-1).
+      // The notices first. If the off-switch stopped them, or a tenant's kill switch paused a tenant, the IT Services sweep is skipped too:
+      // that sweep is global and cannot be limited to one tenant (round 3 M-1).
       const notices = await env.MNP.get(env.MNP.idFromName('main')).runScheduled().then((value) => ({ ok: true, value }), () => ({ ok: false }));
-      const skipped = notices.ok && notices.value.skipped;
-      const its = skipped ? { ok: false, reason: 'skipped_off_switch' } : await callItsCreditSweep(env).catch(() => ({ ok: false, reason: 'failed' }));
+      const stopped = notices.ok && (notices.value.skipped || notices.value.tenants_paused > 0);
+      const its = stopped ? { ok: false, reason: 'skipped_off_switch' } : await callItsCreditSweep(env).catch(() => ({ ok: false, reason: 'failed' }));
       console.log(JSON.stringify({
         job: 'scheduled',
         notices: notices.ok ? notices.value : { error: 'failed' },

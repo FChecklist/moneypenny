@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs';
 import { setup, HOUR } from './helpers.js';
 import { addEndpoint, emit } from '../src/outbox.js';
 import { checkStatus } from '../src/status.js';
-import { runScheduledWork, callItsCreditSweep } from '../src/scheduled.js';
+import { runScheduledWork, callItsCreditSweep, cronJob, runFxRefresh, CRON_NOTICES, CRON_FX } from '../src/scheduled.js';
+import { utcDayStart } from '../src/fx.js';
 
 const ENDPOINT = 'https://console.example.com/mnp/hook';
 
@@ -21,12 +22,12 @@ async function withPaidNotice() {
   return s;
 }
 
-/** A fake console: records every call and answers with the status we give it. */
-function recordingSend(status = 200) {
+/** A fake console: records every call and answers with the status (and body) we give it. 200 carries {ok:true} by default. */
+function recordingSend(status = 200, text = '{"ok":true}') {
   const calls = [];
   const send = async (url, { body }) => {
     calls.push({ url, type: JSON.parse(body).type });
-    return { status };
+    return { status, text: async () => text };
   };
   return { calls, send };
 }
@@ -66,7 +67,7 @@ test('C1-3 the run summary holds counts only (no address, key or secret)', async
   const text = JSON.stringify(summary);
   assert.ok(!text.includes('console.example.com'));
   assert.ok(!text.includes(s.master));
-  assert.deepEqual(Object.keys(summary).sort(), ['notice_errors', 'notices_sent', 'notices_tried', 'skipped', 'sweep_errors', 'tenants']);
+  assert.deepEqual(Object.keys(summary).sort(), ['notice_errors', 'notices_sent', 'notices_tried', 'skipped', 'sweep_errors', 'tenants', 'tenants_paused']);
 });
 
 test('C2-1 the IT Services sweep is called with the reconcile key header and counts as success only on 200 ok', async () => {
@@ -108,7 +109,7 @@ test('C2-4 a network error is reported as not ok, and the thrown message is not 
 
 test('C1-4 wrangler.toml has the 5-minute cron trigger', () => {
   const toml = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
-  assert.match(toml, /\[triggers\][\s\S]*crons\s*=\s*\["\*\/5 \* \* \* \*"\]/);
+  assert.match(toml, /\[triggers\][\s\S]*crons\s*=\s*\["\*\/5 \* \* \* \*", "0 \*\/6 \* \* \*"\]/);
 });
 
 test('C1-5 the scheduled entry point is wired to the scheduled run and the IT Services call (text check of worker.js)', () => {
@@ -165,7 +166,7 @@ test('MJ-2 an endpoint that already answered 200 is never sent the same event ag
   await addEndpoint(ctx, 'https://b.example.com/hook');
   await emit(ctx, 'game.paid', { game_ref: 'G-PART', product: 'housie', item: 'game_standard' });
   const calls = [];
-  const flaky = async (url) => { calls.push(url); return { status: url.includes('b.example') && calls.filter((u) => u.includes('b.example')).length === 1 ? 500 : 200 }; };
+  const flaky = async (url) => { calls.push(url); const bad = url.includes('b.example') && calls.filter((u) => u.includes('b.example')).length === 1; return bad ? { status: 500, text: async () => '' } : { status: 200, text: async () => '{"ok":true}' }; };
   await runScheduledWork(s.app, { send: flaky, now: s.now });
   await runScheduledWork(s.app, { send: flaky, now: () => s.now() + HOUR });
   assert.equal(calls.filter((u) => u.includes('a.example')).length, 1, 'a must get the notice once only');
@@ -199,3 +200,76 @@ test('C2-6 a 503 whose body says ok:true is still not a success (the status code
   assert.equal(r.ok, false);
   assert.equal(r.status, 503);
 });
+
+// ---- round 3 (PAY1-B2 M-1, M-2, M-4; PAY1-A2 MP-M1) ----
+async function setKill(s, on) {
+  const r = await s.admin.put('/v1/admin/settings', { kill_switch: on ? 1 : 0 });
+  assert.equal(r.status, 200);
+}
+
+test('R3-1 the tenant kill switch stops that tenant (no notice), and leaves the other tenant running', async () => {
+  const s = await setup({ other: true });
+  const dctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  const tctx = { db: s.db, tenantId: 'tenb', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(dctx, 'https://demo.example.com/hook');
+  await addEndpoint(tctx, 'https://other.example.com/hook');
+  await emit(dctx, 'game.paid', { game_ref: 'G-KS-D', product: 'housie', item: 'game_standard' });
+  await emit(tctx, 'game.paid', { game_ref: 'G-KS-T', product: 'housie', item: 'game_standard' });
+  await setKill(s, true);
+  const rec = recordingSend(200);
+  const r = await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  assert.equal(r.tenants_paused, 1);
+  assert.ok(rec.calls.every((c) => c.url.includes('other.example')), 'nothing may reach the paused tenant');
+  assert.equal(rec.calls.length, 1, 'the other tenant still gets its notice');
+  assert.equal((await s.db.first("SELECT status FROM outbox WHERE tenant_id = 'demo' AND type = 'game.paid'")).status, 'pending');
+});
+
+test('R3-2 an event with no matching endpoint cannot block the batch: 50 unmatched events, then a matching one is sent', async () => {
+  const s = await setup();
+  const ctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(ctx, 'https://housie.example.com/hook', 'housie');
+  for (let i = 0; i < 50; i++) await emit(ctx, 'game.paid', { game_ref: `G-BING-${i}`, product: 'bingo', item: 'game_standard' });
+  await emit(ctx, 'game.paid', { game_ref: 'G-HOUSIE-1', product: 'housie', item: 'game_standard' });
+  const rec = recordingSend(200);
+  await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  const housie = rec.calls.filter((c) => c.url.includes('housie.example'));
+  assert.equal(housie.length, 1, 'the housie notice must be sent despite 50 bingo events waiting first');
+  assert.equal((await s.db.first("SELECT COUNT(*) n FROM outbox WHERE status = 'pending' AND payload LIKE '%bingo%'")).n, 50, 'unmatched events stay pending, untouched');
+});
+
+test('R3-3 an ack needs 200 AND ok:true: a 200 with an empty body or ok:false is not delivered and is retried', async () => {
+  const s = await withPaidNotice();
+  const empty = await runScheduledWork(s.app, { send: recordingSend(200, '').send, now: s.now });
+  assert.equal(empty.notices_sent, 0);
+  assert.equal((await s.db.first("SELECT status FROM outbox WHERE type = 'game.paid'")).status, 'pending');
+  const notOk = await runScheduledWork(s.app, { send: recordingSend(200, '{"ok":false}').send, now: () => s.now() + HOUR });
+  assert.equal(notOk.notices_sent, 0);
+  const acked = await runScheduledWork(s.app, { send: recordingSend(200, '{"ok":true}').send, now: () => s.now() + 2 * HOUR });
+  assert.equal(acked.notices_sent, 1);
+});
+
+test('R3-4 each cron string runs exactly one job; an unknown cron runs nothing', () => {
+  assert.equal(cronJob(CRON_NOTICES), 'notices');
+  assert.equal(cronJob(CRON_FX), 'fx');
+  assert.equal(cronJob('*/5 * * * *'), 'notices');
+  assert.equal(cronJob('0 */6 * * *'), 'fx');
+  assert.equal(cronJob('0 3 * * *'), null);
+});
+
+test('R3-5 the exchange-rate job runs the existing refreshRates and stores a rate', async () => {
+  const s = await setup();
+  const day = utcDayStart(s.now());
+  const src = { name: 'test', async fetch() { return { rates: { INR: 88 } }; } };
+  const r = await runFxRefresh(s.app, src, () => day + 3 * HOUR);
+  assert.equal(r.ok, true);
+  assert.ok(await s.db.first("SELECT id FROM fx_rate WHERE currency = 'INR' AND status = 'active'"));
+});
+
+test('R3-6 IT Services is called only over https (the key travels in a header)', async () => {
+  let called = 0;
+  const r = await callItsCreditSweep({ ITS_BASE_URL: 'http://its.example.com', RECONCILE_KEY: 'k' }, async () => { called++; return new Response('{}', { status: 200 }); });
+  assert.equal(r.reason, 'not_https');
+  assert.equal(called, 0);
+});
+
