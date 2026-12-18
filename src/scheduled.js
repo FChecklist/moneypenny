@@ -5,10 +5,15 @@
 //   2. the admin sweep (admin.js sweep): the same work the admin route runs, which retries games whose credits arrived but are not paid yet;
 //   3. the call to IT Services that delivers captured credit payments it has not delivered yet (its route
 //      /api/pay/credit-outbox-run, which only holds RECONCILE_KEY on its side).
-// Why it is safe to run again and again: a notice is marked "sent" after its 2xx answer and is never picked again;
-// a game that is already paid is never tried again; IT Services sends each payment once (its own idempotency key).
+// Why it is safe to run again and again: an endpoint that answered 200 is recorded and never sent that event again (outbox_delivered);
+// an event is marked "sent" only when every endpoint for it has answered 200; a game that is already paid is never tried again.
+// A repeated payment call to Moneypenny from IT Services is not credited twice: Moneypenny ignores a payment it has already accepted.
 import { drain } from './outbox.js';
 import { sweep } from './admin.js';
+import { checkStatus } from './status.js';
+
+// The event types the cron sends. Only the game notice for now (PAY-FIX-1, MJ-2): money events (refunds, conversions) stay manual until reviewed.
+export const NOTICE_TYPES = ['game.paid'];
 
 // How many events one run may send per tenant. A bounded batch keeps one run short; the next run takes the rest.
 export const NOTICE_BATCH = 50;
@@ -18,17 +23,23 @@ export const ITS_TIMEOUT_MS = 20000;
 /**
  * Runs the outbox drain and the settle sweep for every tenant, one tenant at a time.
  * Returns counts only (no addresses, keys or e-mail addresses), so it is safe to log.
- * A failed send is counted as failed, never as sent.
+ * A failed send is counted as failed, never as sent. While the off-switch is not "on", returns {skipped: <reason>} and does nothing.
  */
-export async function runScheduledWork(app, { send, now = () => Date.now(), limit = NOTICE_BATCH } = {}) {
-  const summary = { tenants: 0, notices_sent: 0, notices_tried: 0, notice_errors: 0, sweep_errors: 0 };
+export async function runScheduledWork(app, { send, now = () => Date.now(), limit = NOTICE_BATCH, types = NOTICE_TYPES } = {}) {
+  const summary = { skipped: null, tenants: 0, notices_sent: 0, notices_tried: 0, notice_errors: 0, sweep_errors: 0 };
+  // MJ-1: the global off-switch (the Hub status file) stops the cron exactly as it stops the HTTP routes.
+  // If the switch cannot be read, the same rule applies: nothing runs (fail closed). Nothing is sent or swept while stopped.
+  if (app.status) {
+    const stop = checkStatus(await app.status().catch(() => null), { op: null, method: 'POST', scope: 'admin' });
+    if (stop) return { ...summary, skipped: stop.code };
+  }
   const tenants = await app.db.all('SELECT id FROM tenant ORDER BY created_at LIMIT 200');
   for (const t of tenants) {
     summary.tenants++;
     // The same context shape the admin route builds, so the sweep behaves exactly as it does when an admin calls it.
     const ctx = { db: app.db, tenantId: t.id, now, master: app.master, rail: app.rail, requireRate: app.requireRate, allowStubRate: app.allowStubRate, app, publicUrl: app.publicUrl, setAfter: () => {}, opAllowed: null, cache: app.cache, scope: 'admin', actor: 'scheduler', keyId: null, callerType: 'system', idem: null, _settings: null };
     try {
-      const d = await drain(ctx, send, { limit }); // a failed send stays "pending" and is retried later with back-off
+      const d = await drain(ctx, send, { limit, types }); // a failed send stays "pending" and is retried later with back-off
       summary.notices_sent += d.sent;
       summary.notices_tried += d.tried;
     } catch {

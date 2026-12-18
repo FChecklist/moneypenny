@@ -52,14 +52,14 @@ export default {
   // One job failing never stops the other. Logs hold counts and status codes only (no keys, no addresses).
   scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
-      const [notices, its] = await Promise.allSettled([
-        env.MNP.get(env.MNP.idFromName('main')).runScheduled(),
-        callItsCreditSweep(env),
-      ]);
+      // The notices first. If the off-switch stopped them (skipped), the IT Services sweep is stopped too (MJ-1).
+      const notices = await env.MNP.get(env.MNP.idFromName('main')).runScheduled().then((value) => ({ ok: true, value }), () => ({ ok: false }));
+      const skipped = notices.ok && notices.value.skipped;
+      const its = skipped ? { ok: false, reason: 'skipped_off_switch' } : await callItsCreditSweep(env).catch(() => ({ ok: false, reason: 'failed' }));
       console.log(JSON.stringify({
         job: 'scheduled',
-        notices: notices.status === 'fulfilled' ? notices.value : { error: 'failed' },
-        its_credit_sweep: its.status === 'fulfilled' ? its.value : { ok: false, reason: 'failed' },
+        notices: notices.ok ? notices.value : { error: 'failed' },
+        its_credit_sweep: its,
       }));
     })());
   },

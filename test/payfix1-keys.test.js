@@ -8,6 +8,12 @@ import { setup } from './helpers.js';
 import { createApiKey } from '../src/auth.js';
 import { hmacHex } from '../src/util.js';
 
+/** The owner switches product binding on (PAY-FIX-1 setting, default off). */
+async function enforce(s) {
+  const r = await s.admin.put('/v1/admin/settings', { product_binding_enforced: 1 });
+  assert.equal(r.status, 200);
+}
+
 /** Makes a key for the demo tenant with the given scope and product binding. Returns a client that signs with it. */
 async function boundKey(s, scope, product) {
   const k = await createApiKey({ db: s.db, now: s.now, master: s.master, tenantId: 'demo', actor: 'test', callerType: 'owner' }, { scope, product });
@@ -23,6 +29,7 @@ async function setupCall(s, body, label) {
 
 test('M1-1 a key bound to bingo cannot spend for housie (403 product_mismatch, body product)', async () => {
   const s = await setup();
+  await enforce(s);
   const c = await boundKey(s, 'api', 'bingo');
   const r = await c.post('/v1/spend/reserve', { email: 'a@x.com', credits: 10, product: 'housie', item: 'game_small', order_ref: 'X1' });
   assert.equal(r.status, 403);
@@ -31,6 +38,7 @@ test('M1-1 a key bound to bingo cannot spend for housie (403 product_mismatch, b
 
 test('M1-2 a key bound to housie cannot read another product on a GET route (query product)', async () => {
   const s = await setup();
+  await enforce(s);
   const c = await boundKey(s, 'read', 'housie');
   const r = await c.get('/v1/catalogue?product=bingo');
   assert.equal(r.status, 403);
@@ -39,6 +47,7 @@ test('M1-2 a key bound to housie cannot read another product on a GET route (que
 
 test('M1-3 an alias of the bound product is the same product (luckydraw is housie): allowed', async () => {
   const s = await setup();
+  await enforce(s);
   const c = await boundKey(s, 'read', 'housie');
   const r = await c.get('/v1/catalogue?product=luckydraw');
   assert.notEqual(r.status, 403);
@@ -70,4 +79,37 @@ test('M2-3 with one tenant only, issue_key without tenant_id still works (no cha
   const s = await setup();
   const r = await setupCall(s, { action: 'issue_key', scope: 'read', label: 'single' });
   assert.equal(r.status, 200);
+});
+
+test('M1-5 with the setting OFF (the default), a bound key is not refused: deploying changes nothing for live keys', async () => {
+  const s = await setup();
+  const c = await boundKey(s, 'api', 'bingo');
+  const r = await c.post('/v1/spend/reserve', { email: 'a@x.com', credits: 10, product: 'housie', item: 'game_small', order_ref: 'X2' });
+  assert.notEqual(r.body?.error?.code, 'product_mismatch');
+});
+
+test('M1-6 game routes named by order_ref: a bingo-bound key cannot read a housie game status (403), an alias can', async () => {
+  const s = await setup();
+  await enforce(s);
+  const T = s.clock.t;
+  await s.db.run("INSERT INTO account (id, tenant_id, email_norm, email_canon, status, paid_credits, created_at) VALUES ('acc-k1','demo','k1@example.com','k1@example.com','active',0,?)", T);
+  const acc = { id: 'acc-k1' };
+  await s.db.run("INSERT INTO game_pay (tenant_id, game_ref, account_id, product, item, credits, status, source, created_at, updated_at) VALUES ('demo','G-K1',?,'housie','game_standard',100,'open','console',?,?)", acc.id, T, T);
+  const bingo = await boundKey(s, 'read', 'bingo');
+  const r = await bingo.get('/v1/game_pay/status?order_ref=G-K1');
+  assert.equal(r.status, 403);
+  assert.equal(r.body.error.code, 'product_mismatch');
+  const alias = await boundKey(s, 'read', 'luckydraw');
+  assert.notEqual((await alias.get('/v1/game_pay/status?order_ref=G-K1')).status, 403);
+});
+
+test('M1-7 the key listing shows each key with its product binding, and never a secret', async () => {
+  const s = await setup();
+  await boundKey(s, 'api', 'bingo');
+  const r = await s.admin.get('/v1/admin/key_bindings');
+  assert.equal(r.status, 200);
+  const bound = r.body.keys.find((k) => k.product === 'bingo');
+  assert.ok(bound, 'the bingo-bound key is listed');
+  assert.ok(!JSON.stringify(r.body).includes('secret'), 'no secret in the listing');
+  assert.deepEqual(Object.keys(bound).sort(), ['key_id', 'product', 'scope', 'status']);
 });

@@ -31,5 +31,9 @@ export const MIGRATIONS = [
   [
     "0007_paylink_currency.sql",
     "-- BOSS ruling 6 Dec 2026: a pay link keeps the currency the host chose (INR or USD); NULL = the tenant's base currency.\nALTER TABLE game_pay_link ADD COLUMN currency TEXT;\n"
+  ],
+  [
+    "0008_outbox_delivered.sql",
+    "-- PAY-FIX-1 (MJ-2, 18 Dec 2026): one row per event and endpoint that answered 200.\n-- A retry of an event sends it only to the endpoints that have not answered 200 yet, so a success is never repeated.\nCREATE TABLE outbox_delivered (\n  event_id TEXT NOT NULL,\n  endpoint_id TEXT NOT NULL,\n  delivered_at INTEGER NOT NULL,\n  PRIMARY KEY (event_id, endpoint_id)\n);\n"
   ]
 ];

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { setup, HOUR } from './helpers.js';
 import { addEndpoint, emit } from '../src/outbox.js';
+import { checkStatus } from '../src/status.js';
 import { runScheduledWork, callItsCreditSweep } from '../src/scheduled.js';
 
 const ENDPOINT = 'https://console.example.com/mnp/hook';
@@ -65,7 +66,7 @@ test('C1-3 the run summary holds counts only (no address, key or secret)', async
   const text = JSON.stringify(summary);
   assert.ok(!text.includes('console.example.com'));
   assert.ok(!text.includes(s.master));
-  assert.deepEqual(Object.keys(summary).sort(), ['notice_errors', 'notices_sent', 'notices_tried', 'sweep_errors', 'tenants']);
+  assert.deepEqual(Object.keys(summary).sort(), ['notice_errors', 'notices_sent', 'notices_tried', 'skipped', 'sweep_errors', 'tenants']);
 });
 
 test('C2-1 the IT Services sweep is called with the reconcile key header and counts as success only on 200 ok', async () => {
@@ -119,3 +120,82 @@ test('C1-5 the scheduled entry point is wired to the scheduled run and the IT Se
   assert.ok(!body.includes('deliverInvoices'), 'the cron must not start invoice delivery (the owner has not chosen that yet)');
 });
 
+
+test('C2-5 a 200 answer whose body says ok:false is not a success (no credit sweep is logged as done)', async () => {
+  const fetchFn = async () => new Response(JSON.stringify({ ok: false, error: 'nope' }), { status: 200 });
+  const r = await callItsCreditSweep({ ITS_BASE_URL: 'https://its.example.com', RECONCILE_KEY: 'k' }, fetchFn);
+  assert.equal(r.ok, false);
+});
+
+test('MJ-1 the off-switch stops the cron: while it is not on, nothing is sent and nothing is swept', async () => {
+  const s = await withPaidNotice();
+  s.app.status = async () => ({ hub: { mode: 'off' } });
+  const rec = recordingSend(200);
+  const r = await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  assert.equal(r.skipped, 'paused_global');
+  assert.equal(rec.calls.length, 0);
+  assert.equal((await s.db.first("SELECT status FROM outbox WHERE type = 'game.paid'")).status, 'pending');
+});
+
+test('MJ-1 an unreadable off-switch also stops the cron (fail closed, as the HTTP routes do)', async () => {
+  const s = await withPaidNotice();
+  s.app.status = async () => null;
+  const rec = recordingSend(200);
+  const r = await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  assert.equal(r.skipped, 'status_unknown');
+  assert.equal(rec.calls.length, 0);
+  assert.equal(checkStatus(null, { op: null, method: 'POST', scope: 'admin' }).code, 'status_unknown');
+});
+
+test('MJ-3 only HTTP 200 counts: a 202 ("not done") is retried, not counted as sent', async () => {
+  const s = await withPaidNotice();
+  const r = await runScheduledWork(s.app, { send: recordingSend(202).send, now: s.now });
+  assert.equal(r.notices_sent, 0);
+  const row = await s.db.first("SELECT status, attempts FROM outbox WHERE type = 'game.paid'");
+  assert.equal(row.status, 'pending');
+  assert.equal(row.attempts, 1);
+  const again = await runScheduledWork(s.app, { send: recordingSend(200).send, now: () => s.now() + HOUR });
+  assert.equal(again.notices_sent, 1);
+});
+
+test('MJ-2 an endpoint that already answered 200 is never sent the same event again (partial failure)', async () => {
+  const s = await setup();
+  const ctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(ctx, 'https://a.example.com/hook');
+  await addEndpoint(ctx, 'https://b.example.com/hook');
+  await emit(ctx, 'game.paid', { game_ref: 'G-PART', product: 'housie', item: 'game_standard' });
+  const calls = [];
+  const flaky = async (url) => { calls.push(url); return { status: url.includes('b.example') && calls.filter((u) => u.includes('b.example')).length === 1 ? 500 : 200 }; };
+  await runScheduledWork(s.app, { send: flaky, now: s.now });
+  await runScheduledWork(s.app, { send: flaky, now: () => s.now() + HOUR });
+  assert.equal(calls.filter((u) => u.includes('a.example')).length, 1, 'a must get the notice once only');
+  assert.equal(calls.filter((u) => u.includes('b.example')).length, 2, 'b is tried again after its failure');
+});
+
+test('MJ-2 an endpoint for another product gets no notice of this product', async () => {
+  const s = await setup();
+  const ctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(ctx, 'https://bingo.example.com/hook', 'bingo');
+  await emit(ctx, 'game.paid', { game_ref: 'G-PRD', product: 'housie', item: 'game_standard' });
+  const rec = recordingSend(200);
+  await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  assert.equal(rec.calls.length, 0, 'a housie notice must not reach the bingo endpoint');
+});
+
+test('MJ-2 the cron sends game.paid only: other event types wait for a person', async () => {
+  const s = await setup();
+  const ctx = { db: s.db, tenantId: 'demo', now: s.now, master: s.master, actor: 'test', callerType: 'system', _settings: null };
+  await addEndpoint(ctx, 'https://console.example.com/mnp/hook');
+  await emit(ctx, 'refund.money_due', { account_id: 'x', amount: 1 });
+  const rec = recordingSend(200);
+  await runScheduledWork(s.app, { send: rec.send, now: s.now });
+  assert.equal(rec.calls.length, 0);
+  assert.equal((await s.db.first("SELECT status FROM outbox WHERE type = 'refund.money_due'")).status, 'pending');
+});
+
+test('C2-6 a 503 whose body says ok:true is still not a success (the status code is checked on its own)', async () => {
+  const fetchFn = async () => new Response(JSON.stringify({ ok: true }), { status: 503 });
+  const r = await callItsCreditSweep({ ITS_BASE_URL: 'https://its.example.com', RECONCILE_KEY: 'k' }, fetchFn);
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 503);
+});
