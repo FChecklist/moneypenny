@@ -9,14 +9,17 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (p) => readFileSync(root + p, 'utf8');
 
-test('A5 M-1: owner checklist step 5 has a remedy the code supports (no "rebind" route)', () => {
+// Round 7 (PAY1-A6 MP-M2 and MP-M3): step 5 no longer gives a binding procedure. It says binding stays OFF, names the known limit, and says the listing is for inspection only.
+test('A5 M-1 (round 7 text): owner checklist step 5 keeps product binding OFF and names the known limit', () => {
   const cl = read('CHANGELOG.md');
-  const step5 = cl.split('\n').find((l) => l.startsWith('5. Key bindings'));
+  const step5 = cl.split('\n').find((l) => l.startsWith('5. Product binding stays OFF'));
   assert.ok(step5, 'step 5 exists');
   assert.doesNotMatch(step5, /rebind/i, 'no rebind route exists');
-  assert.match(step5, /issue_key/);
-  assert.match(step5, /revoke_key/);
-  assert.match(step5, /at most one product/);
+  assert.doesNotMatch(step5, /issue_key|revoke_key/, 'no procedure that the single console key cannot follow');
+  assert.match(step5, /per-game console key/);
+  assert.match(step5, /not ticketed/);
+  assert.match(step5, /inspection only/);
+  assert.doesNotMatch(cl, /Switch product binding on only after step 5/);
 });
 
 test('A5 m-1: the FX run times are dated correctly (12 Dec 18:00:23Z, 13 Dec 00:00:23Z)', () => {
@@ -48,7 +51,8 @@ test('A5 m-5 / CLAUDE 3E: the README points to the single checklist in CHANGELOG
 test('B5 stale header: worker.js no longer says NOT deployed in Phase 0', () => {
   const w = read('src/worker.js');
   assert.doesNotMatch(w, /NOT deployed in Phase 0/);
-  assert.match(w, /Deployed: this Worker is the live/);
+  assert.match(w, /Status: version 0\.5\.7 is NOT deployed/);
+  assert.doesNotMatch(w, /Deployed: this Worker is the live/);
 });
 
 test('A5 m-9 / CLAUDE 3C: the modified source files carry a project header block', () => {
