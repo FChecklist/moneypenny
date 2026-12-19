@@ -160,7 +160,7 @@ test('events are signed and delivered; failures retry with back-off', async () =
   await buy(s.api, 'a@x.com', 100, 'p1');
   const sent = [];
   let fail = true;
-  const send = async (url, init) => { sent.push({ url, ...init }); return { status: fail ? 500 : 200 }; };
+  const send = async (url, init) => { sent.push({ url, ...init }); return fail ? { status: 500 } : { status: 200, text: async () => '{"ok":true}' }; }; // PAY-FIX-1: an ack needs 200 and ok:true
   const c = s.ctx();
   assert.equal((await drain(c, send)).sent, 0);
   assert.equal((await drain(c, send)).tried, 0); // backing off
