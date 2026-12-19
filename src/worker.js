@@ -1,5 +1,6 @@
+// Project: MONEYPENNY | Version: 0.5.7 | Change ID: unverified (PAY-FIX-1 round 6) | Date: 2026-12-19 | Purpose: see CHANGELOG.md 0.5.7 (round 6 notes) for what this file does and changed.
 // Worker entry. All money requests go to ONE Durable Object (single writer, SQLite inside, atomic per request).
-// NOT deployed in Phase 0. Needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
+// Deployed: this Worker is the live `moneypenny` Worker (the 12 Dec 2026 deploy and 0.5.7 after it; see CHANGELOG.md). It needs the Cloudflare runtime ('cloudflare:workers'), so it is not imported by tests;
 // the adapter it uses (do.js) is tested against a stand-in storage in test/do.test.js.
 import { DurableObject } from 'cloudflare:workers';
 import { railFromEnv } from './itservices-rail.js';

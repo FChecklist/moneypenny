@@ -7,7 +7,7 @@
 //      /api/pay/credit-outbox-run, which only holds RECONCILE_KEY on its side);
 //   4. (a separate cron, every 6 hours) the daily exchange-rate refresh, runFxRefresh (the same refreshRates the code already has).
 // The cron string decides which job runs (cronJob). A cron string this file does not know runs nothing.
-// Why it is safe to run again and again: an endpoint that answered 200 is recorded and never sent that event again (outbox_delivered);
+// Why it is safe to run again and again: an endpoint that answered 200 with ok:true is recorded and never sent that event again (outbox_delivered; src/outbox.js explicitAck);
 // an event is marked "sent" only when every endpoint for it has answered 200; a game that is already paid is never tried again.
 // A repeated payment call to Moneypenny from IT Services is not credited twice: Moneypenny ignores a payment it has already accepted.
 import { drain } from './outbox.js';

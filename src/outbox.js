@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.7 | Change ID: unverified (PAY-FIX-1 round 6) | Date: 2026-12-19 | Purpose: see CHANGELOG.md 0.5.7 (round 6 notes) for what this file does and changed.
 // Event outbox. Events are written in the same transaction as the money change.
 // A separate drain step delivers them (signed) to the tenant's webhook endpoints.
 import { newId, hmacHex, ApiError, MIN } from './util.js';

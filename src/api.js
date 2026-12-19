@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.7 | Change ID: unverified (PAY-FIX-1 round 6) | Date: 2026-12-19 | Purpose: see CHANGELOG.md 0.5.7 (round 6 notes) for what this file does and changed.
 // The whole HTTP surface. Standard Request/Response so it runs in a Worker, Node or tests alike.
 import { ApiError, sha256Hex, hmacHex, safeEqual } from './util.js';
 import { authenticate, createApiKey } from './auth.js';

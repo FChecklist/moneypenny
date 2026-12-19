@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.7 | Change ID: unverified (PAY-FIX-1 round 6) | Date: 2026-12-19 | Purpose: see CHANGELOG.md 0.5.7 (round 6 notes) for what this file does and changed.
 // Daily exchange rates. Fetched behind a pluggable source (the Worker uses er-api then fawaz, see fx-sources.js; a fixed stub source is also here),
 // FIXED for the UTC day they are valid for, append-only, with a sanity band and a stale fallback.
 import { DAY, newId } from './util.js';
