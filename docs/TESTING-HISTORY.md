@@ -21,10 +21,10 @@ Product: P04 Moneypenny credits, with IT Services and the Razorpay payment chain
 | 27 Nov 2026 | CI (npm test, consistent with CI) | Credits service test suite | 304 of 304 pass | cd3218b | tests.csv row 9 |
 | 5 Dec 2026 | live smoke check | Credits worker after the dark deploy (four read-only and gate checks) | PASS, 4 checks. Rail check off by design | 7936165 and 511142a | tests.csv row 27 |
 | 5 Dec 2026 | live smoke check | Checks after go-live steps 6 to 8 (health, database, rail, IT Services ping, auth gates) | PASS, 5 checks. One check (the step-6 outbox check with the reconcile key) NOT RUN, because the key was not on the laptop | ead9d52 | tests.csv row 28 |
-| 5 Dec 2026 | real money (owner live test) | One live payment of Rs 1 through the payment chain, with IT Services invoice and credit outbox | PASS after 2 fixes. One real-money test in the window. Payment and order references are in tests.csv row 29, not copied here | ead9d52 and IT Services commit a3c1464 | tests.csv row 29 |
+| 5 Dec 2026 | real money (owner live test) | One live payment of one rupee through the payment chain, with IT Services invoice and credit outbox | PASS after 2 fixes. One real-money test in the window. Payment and order references are in tests.csv row 29, not copied here | ead9d52 and IT Services commit a3c1464 | tests.csv row 29 |
 | 10 Dec 2026 | unit | Credits service suite on the test-only branch test/skip-claude-worktrees (PR #16, not merged) | 408 of 408 pass | 297ab2a | tests.csv row 41; audit-reports/2026-12-10/steps/P4-moneypenny-itservices-razorpay-100.csv |
 | 12 Dec 2026 | unit and integration (wiring) | Runtime FX refresh and cron job, with provider fetch stubbed (5 runtime checks FX-R1 to FX-R5); wiring checks FX1 to FX4 | 5 runtime and 4 wiring pass. FX-R3: both providers fail, nothing stored, alert queued. FX-R4: failed refresh logged, invoice delivery not called | 6e49c4841 | tests.csv row 85; CI run 48975125031 (as cited); projects/P04/CURRENT_STATUS.md |
-| 12 Dec 2026 | CI | "tests" workflow, latest run on master | success | 256b26b18e3eee38910e389021de0456df7f822a | tests.csv row 130; https://github.com/FChecklist/moneypenny/actions/runs/48990696710 |
+| 12 Dec 2026 | CI | "tests" workflow, latest run on master | success | 256b26b18e3e | tests.csv row 130; https://github.com/FChecklist/moneypenny/actions/runs/48990696710 |
 
 Audits: the independent audit above is the only audit row in the registry that names this repo that was read. Master note section 16 names no moneypenny audit; `audits.csv` was not checked row by row for this repo, so further audit coverage is `unverified`.
 
@@ -44,7 +44,7 @@ Total: 175 runs in window. Red-run counts are not test-case counts.
 
 | Workflow | Date and time (UTC) | Commit | Branch | Conclusion | Run URL |
 |---|---|---|---|---|---|
-| tests | 12 Dec 2026 15:19 | 256b26b18e3eee38910e389021de0456df7f822a | master | success | https://github.com/FChecklist/moneypenny/actions/runs/48990696710 |
+| tests | 12 Dec 2026 15:19 | 256b26b18e3e | master | success | https://github.com/FChecklist/moneypenny/actions/runs/48990696710 |
 
 ## 5. Known failures and flaky results
 
@@ -79,7 +79,7 @@ The README says Node 22.5 or newer is needed.
 ## 7. Gaps and open owner steps
 
 **Gaps (never tested, or not recorded):**
-- No repeat real-money test. The one Rs 1 test (5 Dec 2026) is the only real-money test in the window (master note section 5 and 20).
+- No repeat real-money test. The one one-rupee test (5 Dec 2026) is the only real-money test in the window (master note section 5 and 20).
 - One live check from 5 Dec (the step-6 outbox check with the reconcile key) was not run.
 - The registry lists the payment switches as all OFF in `checklists/CL-MONEYPENNY-PAYMENTS.csv`. The "VERSIONS.csv" wording says "live end to end". This conflict is recorded in `checklists/DISCREPANCIES.md` in the registry (master note section 5). It is a registry question, not resolved here.
 - No security, performance or e2e record in the registry.
