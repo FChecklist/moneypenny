@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.8 - 2026-12-20 (payer wording; NOT deployed)
+Plain words: a payer sees "Credits" and a "Receipt". The product word, "Invoice" and any GST line are gone from payer output.
+- Defaults: currency name `Credits`, unit `credits`, product name `Corporate Credits` (src/settings.js:9-11). A tenant keeps its stored values; the owner changes them with PUT /v1/admin/settings (src/api.js:85).
+- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). The number format ITS/<series>/<fy>/<seq> is unchanged (src/invoice/engine.js:40-44).
+- No tax or GST wording on payer output (src/invoice/render.js:6).
+- test/payer-wording.test.js scans the receipt page, e-mails, balance, quote and health for money penny, gstin, gst and tax invoice. The public view-link host (src/api.js:144) is removed before the scan and nothing else.
+- CI on c18e0db (code commit): `npm test` 492 tests, 492 pass, 0 fail (run 50617267216); `MNP_DB=do npm test` 492 pass (same run); `npm run scan` clean. Base proof on 27eeccd: the new test fails (run 50617847411). Mutations A, B and C are each caught (runs 50617869720, 50617874930, 50617902914).
+
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)
 Plain words: the cron honours the off-switch and each tenant's kill switch, sends only the game notice, counts a notice as delivered only on an explicit ack (HTTP 200 with ok:true), never repeats a delivery to an endpoint that acked it, and a failing notice can no longer hold back a newer one. It also runs the daily exchange-rate refresh on its own 6-hourly cron string, with the rate provider called outside the database transaction (as the 12 Dec 2026 deploy did). The product check is OFF until the owner switches it on. The version is 0.5.7 because 0.5.6 is recorded as already deployed.
 
