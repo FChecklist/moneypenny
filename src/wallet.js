@@ -92,7 +92,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
       credits: r.balance,
       amount: fmtCredits(r.balance),
       usd: fmtUsd(s, r.balance),
-      convert_line: conv ? `${s.wording_convert_line.replace('{amount}', conv.currency === 'USD' ? creditsText(s, r.can_convert) : `${fmtCredits(r.can_convert)} ${s.currency_name} = ${fmtInr(conv.gross_minor)} at the current rate`)}, before deductions` : null,
+      convert_line: convLine,
       settling_line: r.settling > 0 ? s.wording_settling_line.replace('{amount}', creditsText(s, r.settling)) : null,
       theme: s.theme_enabled ? { name: s.theme_name, accent: s.theme_accent } : null,
     },
