@@ -23,6 +23,12 @@ Plain words: the receipt page and e-mails say "Credits" and "Receipt". The conve
 - Still shown: contract descriptions say "Moneypenny" (contract/v1/openapi.json:969, :2095). contract/v1/examples.json:16 keeps the symbol "MC" (the default is "coin", src/settings.js:12).
 - Still shown: other docs with the old product word. Counts per file are in the PR body (Known limits). They were not reviewed line by line.
 - Test scope: test/payer-wording.test.js:12 forbids money penny, gst, tax and "tax invoice". It does not cover TDS, MPC or "invoice". test/invoice.test.js:281-287 checks each product row for GST, address words, place names, "free", tick boxes and receipt wording. The scanned receipts are the housie product only (one USD and one INR order).
+- Evidence (code head 04c9e42; this commit changes only this file). Runs on feat/mnp-w2-payer-wording:
+  - Test job, push run 50646681884: `npm test` 498 tests, 498 pass, 0 fail; `MNP_DB=do npm test` 498 pass, 0 fail; "Word scan clean."
+  - PR run 50646686054 (pull_request): success.
+  - Base proof, run 50646964977: test/payer-wording.test.js fails on base 27eeccd (2 of 3 fail, "forbidden word found"); "BASE PROOF OK".
+  - Mutations, runs 50646972150 (A), 50646977694 (B), 50646987091 (C): "MUTATION A CAUGHT", "MUTATION B CAUGHT", "MUTATION C CAUGHT" (each 1 of 3 payer-wording tests fails).
+  - The first head ffb63c7 failed 2 tests (run 50645936689: the display line still ran the old expression, and the INR line showed with no rate row). Fixed in 2967dc7; run 50646287453 then failed 2 existing tests (audit2.test.js, hardening.test.js), fixed in 04c9e42.
 - scripts/scan-words.js checks seven words (scripts/scan-words.js:6). It is not wording evidence.
 
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)
