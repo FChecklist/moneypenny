@@ -87,3 +87,9 @@ The first-ever rate row is only checked against the technical band (₹10 to ₹
 address check is name-based; the sender does not check the resolved IP yet (only admin-registered endpoints can receive).
 Denied or failed AI calls (wrong key class, switched off, rolled back) leave only a nonce, not an audit entry. The wording rule is a deny-list plus an allow-list for the symbol; an owner-approved list of currency names would be stricter.
 More known design gaps (audit 7): credits returned from a cancelled order now last to 23:59:59.999 IST on day 365 from the return (0.4.2, owner ruling 5 Dec 2026; was at least 30 days), and a rejected conversion returns a commission lot with no expiry; a chargeback for a payment nobody has noted yet returns 404 and records nothing; `rail/confirm` and `credit_purchase` do not check that a noted payer is the account being credited; and the rail `instruct` call also runs inside the transaction, so the real rail must be idempotent by `request_id` (same for `createOrder` by `order_id`).
+
+## Manual proof runs (test workflow)
+`.github/workflows/test.yml` runs on push and pull request. It also runs by hand (workflow_dispatch) with three inputs:
+- `base_sha`: a full 40-character commit SHA. Used only with `base_proof`.
+- `base_proof` (true or false): checks out `base_sha`, copies in test/payer-wording.test.js, and requires that test to fail there with "forbidden word found" (tools/base-proof.sh).
+- `mutation` (none, A, B or C): puts one banned thing back into the code and requires the test to catch it (tools/mutation-check.sh, tools/mutate.mjs). A is the receipt title, B a GSTIN line in the e-mail text, C the default currency name.

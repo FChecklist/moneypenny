@@ -6,7 +6,7 @@ import { audit } from './audit.js';
 import { currentRate } from './fx.js';
 
 export const SCHEMA = {
-  product_name: { type: 'str', def: 'Corporate Credits', doc: 'Public product name shown to people.' },
+  product_name: { type: 'str', def: 'Corporate Credits', doc: 'Product name. No payer output in this repo reads it; default only.' },
   currency_name: { type: 'str', def: 'Credits', doc: 'Name of the currency shown to people (a tenant can rename it).' },
   unit_label: { type: 'str', def: 'credits', doc: 'Word used after a number (lower case).' },
   unit_symbol: { type: 'str', def: 'coin', doc: "Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign." },

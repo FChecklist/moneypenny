@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 // One test (or more) for every finding of independent audit 4.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

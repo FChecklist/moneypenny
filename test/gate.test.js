@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 // The gate: price list, spend by item, buying credits through the payment rail, outbox, health, degraded cache.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -199,7 +200,7 @@ test('degraded mode: a recent balance is still shown (marked) if the database ca
   assert.equal((await bal(s.read, 'a@x.com', false)).balance, 700);
 });
 
-test('white label: renamed currency, and no response forces the Moneypenny name', async () => {
+test('white label: renamed currency, and no response forces the product name', async () => {
   const s = await setup();
   await s.admin.put('/v1/admin/settings', { currency_name: 'Acme Coins', unit_label: 'coins', unit_symbol: 'AC' });
   await setItem(s, 100);

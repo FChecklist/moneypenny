@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, bal, event, DAY } from './helpers.js';
@@ -21,7 +22,7 @@ test('conversion is OFF by default: nothing is recorded', async () => {
   assert.equal(b.display.convert_line, null);
 });
 
-test('when switched on it needs the tax setting first', async () => {
+test('when switched on it needs the TDS rate first', async () => {
   const s = await setup();
   await s.admin.put('/v1/admin/settings', { conversion_enabled: true });
   await earn(s.api);

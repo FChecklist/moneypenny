@@ -45,7 +45,7 @@ export async function convertRequest(ctx, b) {
   const avail = lots.reduce((a, l) => a + l.remaining, 0);
   if (credits > avail) throw new ApiError(422, 'more_than_convertible', `Only ${avail} credits can be converted now.`, { can_convert: avail });
   const calc = calculate(s, credits);
-  if (calc.net_minor <= 0) throw new ApiError(422, 'below_minimum', 'Nothing would be left after the TDS deduction.');
+  if (calc.net_minor <= 0) throw new ApiError(422, 'below_minimum', 'Nothing would be left to pay out after deductions.');
   const id = newId('cnv');
   const status = s.conversion_approval_required ? 'requested' : 'approved';
   await ctx.db.run(

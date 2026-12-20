@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 // The invoice engine (docs/INVOICE-SPEC.md section 7). Run: node --test test/invoice.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

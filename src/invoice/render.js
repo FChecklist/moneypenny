@@ -108,7 +108,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     `<tr><td>Opening balance</td><td class="r">${credits(st.opening_credits, ind)}</td><td class="r">${money(st.opening_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
     `<tr><td>Credits purchased (this receipt)</td><td class="r">+ ${credits(st.purchased_credits, ind)}</td><td class="r">${money(st.purchased_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
     ...st.applied.map((a) => `<tr><td>Credits applied to ${esc(itemWord(v))} <b>${esc(a.item_id ?? DASH)}</b>${a.item_name ? ` (${esc(a.item_name)})` : ''}
-      <div class="muted">${esc(b.item_label)} cost on purchase date: ${esc(money(a.value_minor, c))} = ${credits(a.credits, ind)} MPC${a.item_date ? ` · ${esc(a.item_date)}` : ''}</div>
+      <div class="muted">${esc(b.item_label)} cost on purchase date: ${esc(money(a.value_minor, c))} = ${credits(a.credits, ind)} credits${a.item_date ? ` · ${esc(a.item_date)}` : ''}</div>
       <div class="muted">Credit transaction ID: <b>${esc(a.mpc_txn_id)}</b></div></td><td class="r">&minus; ${credits(a.credits, ind)}</td><td class="r">${money(a.value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`),
     `<tr class="bal"><td>Closing balance (credits left)</td><td class="r">${credits(st.closing_credits, ind)}</td><td class="r">${money(st.closing_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
   ].join('\n    ');
@@ -173,13 +173,13 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     <tr class="due"><td>Balance due</td><td class="r">${esc(money(v.due_minor, c))}</td></tr>
   </table>
 
-  <h2><span class="ic">&#9673;</span>Credit statement · Credits (MPC)</h2>
+  <h2><span class="ic">&#9673;</span>Credit statement · Credits</h2>
   <div class="muted" style="margin-bottom:5px">Values below are at the rate on the purchase date.</div>
   <table class="ledger">
-    <tr><th>Particulars</th><th class="r">Credits (MPC)</th><th class="r">Value (${esc(sym)})</th></tr>
+    <tr><th>Particulars</th><th class="r">Credits</th><th class="r">Value (${esc(sym)})</th></tr>
     ${ledger}
   </table>
-  <div class="muted" style="margin-top:4px">Rate on purchase date: 1 MPC = ${esc(rateText(st.rate_x10000, c))} (${esc(money(v.total_minor, c))} &divide; ${credits(st.purchased_credits, ind)} MPC). Credits left stay in your account for ${esc(b.next_use)}.</div>
+  <div class="muted" style="margin-top:4px">Rate on purchase date: 1 credit = ${esc(rateText(st.rate_x10000, c))} (${esc(money(v.total_minor, c))} &divide; ${credits(st.purchased_credits, ind)} credits). Credits left stay in your account for ${esc(b.next_use)}.</div>
 
   <div class="note">
     <b>In short:</b> ${esc(sp.sold)} ${esc(sp.used)}${esc(sp.left)}
@@ -211,11 +211,11 @@ export function renderText(v, { link = null } = {}) {
   L.push('', 'What was sold');
   for (const [i, l] of v.lines.entries()) L.push(`  ${i + 1}. Credits (${l.credit_word}) - Pack of ${credits(l.credits, ind)} credits, bought for use on ${b.name}${b.usage === 'games' ? ' games' : ''}.`, `     Qty: ${l.qty} pack   Unit price: ${money(l.unit_minor, c)}   Amount: ${money(l.amount_minor, c)}`);
   L.push(`  Sub-total: ${money(v.subtotal_minor, c)}`, `  Discount: ${money(v.discount_minor, c)}`, `  Total: ${money(v.total_minor, c)}`, `  Amount paid: ${money(v.paid_minor, c)}`, `  Balance due: ${money(v.due_minor, c)}`);
-  L.push('', 'Credit statement - Credits (MPC)', 'Values below are at the rate on the purchase date.');
-  L.push(`  Opening balance: ${credits(st.opening_credits, ind)} MPC = ${money(st.opening_value_minor, c)}`, `  Credits purchased (this receipt): + ${credits(st.purchased_credits, ind)} MPC = ${money(st.purchased_value_minor, c)}`);
-  for (const a of st.applied) L.push(`  Credits applied to ${itemWord(v)} ${a.item_id ?? DASH}${a.item_name ? ` (${a.item_name})` : ''}: − ${credits(a.credits, ind)} MPC = ${money(a.value_minor, c)}`, `     Credit transaction ID: ${a.mpc_txn_id}`);
-  L.push(`  Closing balance (credits left): ${credits(st.closing_credits, ind)} MPC = ${money(st.closing_value_minor, c)}`);
-  L.push(`  Rate on purchase date: 1 MPC = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} MPC). Credits left stay in your account for ${b.next_use}.`);
+  L.push('', 'Credit statement - Credits', 'Values below are at the rate on the purchase date.');
+  L.push(`  Opening balance: ${credits(st.opening_credits, ind)} credits = ${money(st.opening_value_minor, c)}`, `  Credits purchased (this receipt): + ${credits(st.purchased_credits, ind)} credits = ${money(st.purchased_value_minor, c)}`);
+  for (const a of st.applied) L.push(`  Credits applied to ${itemWord(v)} ${a.item_id ?? DASH}${a.item_name ? ` (${a.item_name})` : ''}: − ${credits(a.credits, ind)} credits = ${money(a.value_minor, c)}`, `     Credit transaction ID: ${a.mpc_txn_id}`);
+  L.push(`  Closing balance (credits left): ${credits(st.closing_credits, ind)} credits = ${money(st.closing_value_minor, c)}`);
+  L.push(`  Rate on purchase date: 1 credit = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} credits). Credits left stay in your account for ${b.next_use}.`);
   L.push('', `In short: ${sp.sold} ${sp.used}${sp.left}`);
   if (link) L.push('', `Open or print this receipt online: ${link}`);
   L.push('', '-----', `${b.header} is a brand owned by IT SERVICES BY RAJAT AGARWAL`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
