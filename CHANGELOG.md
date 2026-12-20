@@ -32,7 +32,12 @@ Plain words: the receipt page and e-mails say "Credits" and "Receipt". The conve
 - Version: PATCH chosen by the PM. The owner may change it; the rupee line could be read as a feature (MINOR under CLAUDE.md section 2).
 - Test scope: test/payer-wording.test.js:12 forbids money penny, gst, tax and "tax invoice". It does not cover TDS, MPC or "invoice". test/invoice.test.js:281-287 checks each product row for GST, address words, place names, "free", tick boxes and receipt wording. The scanned receipts are the housie product only (one USD and one INR order).
 - Base proof: test/payer-wording.test.js on base 27eeccd has 3 tests. One fails with the forbidden-word marker (the USD receipt page). Another fails earlier, on the not-available-yet assertion (test/payer-wording.test.js:78), because the base message is the tax one (base src/convert.js:27). tools/base-proof.sh checks only that the marker appears in the output.
-- EVIDENCE_PLACEHOLDER
+- Evidence (code head 355c0e2; this commit changes only this file). Runs on feat/mnp-w2-payer-wording:
+  - Test job, push run 50661353882: `npm test` 501 tests, 501 pass, 0 fail; `MNP_DB=do npm test` 501 pass, 0 fail; "Word scan clean."
+  - PR run 50661356510 (pull_request): the same test job counts.
+  - Base proof, run 50661380211: 3 tests, 1 pass, 2 fail; "BASE PROOF OK". One of the failing tests carries "forbidden word found"; the other fails earlier, on a not-available-yet assertion.
+  - Mutations, runs 50661386863 (A), 50661395629 (B), 50661402032 (C): "MUTATION A CAUGHT", "MUTATION B CAUGHT", "MUTATION C CAUGHT" (each 1 of 3 payer-wording tests fails).
+  - Head 4fb2d9e (run 50660419881) failed 1 test: contract/v1/openapi.json did not list the new error code. Fixed in 355c0e2 with the code conversion_no_rate_source.
 - scripts/scan-words.js checks seven words (scripts/scan-words.js:6). It is not wording evidence.
 
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)
