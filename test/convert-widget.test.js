@@ -40,7 +40,7 @@ test('hold, minimum and amount rules; request only records, never pays', async (
   s.clock.t += 7 * DAY;
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
-  assert.equal(b.display.convert_line, 'You can convert 2,000 Moneypenny = US$20.00');
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$20.00');
   assert.equal((await conv(s.api, 1000)).body.error.code, 'below_minimum'); // min 1500
   assert.equal((await conv(s.api, 2500)).body.error.code, 'more_than_convertible');
   const ok = await conv(s.api, 1600);
@@ -72,7 +72,7 @@ test('widget shows one number and an optional convert line, and escapes everythi
   const s = await setup();
   const b = await bal(s.api, 'a@x.com');
   const html = renderBalance(b.display);
-  assert.match(html, /Moneypenny/);
+  assert.match(html, /Credits/);
   assert.match(html, /<svg /); // the built-in coin icon
   assert.match(html, /<\/span> 0</);
   assert.ok(!html.includes('mnp-line'));
@@ -96,7 +96,7 @@ test('theme off gives identical balances; the skin only changes the look', async
 
 test('product name is one setting', async () => {
   const s = await setup();
-  assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.product_name, 'Corporate Moneypenny');
+  assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.product_name, 'Corporate Credits');
   await s.admin.put('/v1/admin/settings', { product_name: 'Acme Points' });
   assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.product_name, 'Acme Points');
 });

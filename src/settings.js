@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: payer receipt wording (credits, Receipt, no tax or GST wording).
 // Every rule is a per-tenant setting stored in the database. DEFAULTS below is only
 // the starting template copied to a new tenant; the engine reads the database.
 import { ApiError } from './util.js';
@@ -5,9 +6,9 @@ import { audit } from './audit.js';
 import { currentRate } from './fx.js';
 
 export const SCHEMA = {
-  product_name: { type: 'str', def: 'Corporate Moneypenny', doc: 'Public product name shown to people.' },
-  currency_name: { type: 'str', def: 'Moneypenny', doc: 'Name of the currency shown to people (a tenant can rename it).' },
-  unit_label: { type: 'str', def: 'moneypenny', doc: 'Word used after a number (lower case).' },
+  product_name: { type: 'str', def: 'Corporate Credits', doc: 'Public product name shown to people.' },
+  currency_name: { type: 'str', def: 'Credits', doc: 'Name of the currency shown to people (a tenant can rename it).' },
+  unit_label: { type: 'str', def: 'credits', doc: 'Word used after a number (lower case).' },
   unit_symbol: { type: 'str', def: 'coin', doc: "Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign." },
   terms_url: { type: 'url', def: null, doc: 'Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance.' },
   credits_per_usd: { type: 'int', def: 100, min: 1, max: 100000, doc: 'Credits per US$1 (100 = one credit is one cent).' },

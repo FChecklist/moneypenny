@@ -1,8 +1,9 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: payer receipt wording (credits, Receipt, no tax or GST wording).
 // The one invoice template (the approved look: invoice-approved.html). Same layout, colours, section order and wording for every
 // product; only the product row (frozen on the invoice as `brand`) changes the words. Three outputs from one view:
 //   renderHtml(view, {mode:'page'|'email', link})   the print-ready page, or the e-mail body (no inline logo: mail apps drop SVG)
 //   renderText(view, {link})                         plain text for the e-mail
-// No address anywhere (India only). No GST line (none until the owner decides). Money is whole minor units; the symbol follows the currency.
+// No address anywhere (India only). No tax line and no GST wording (the owner is not GST-registered: owner statement, not checked in code). Money is whole minor units; the symbol follows the currency.
 import { LOGOS } from './logos.js';
 import { fmtDate, fmtTime } from './engine.js';
 
@@ -33,7 +34,7 @@ const currencyText = (v) => `${v.payment.currency} (${SYMBOL[v.payment.currency]
 /** The exchange-rate sentence of a foreign invoice. Never invented: no rate on record says so. */
 export function fxLine(v) {
   if (!v.fx) return null;
-  if (v.fx.flag || v.fx.inr_equiv_minor == null) return 'INR equivalent: not available. No exchange rate was on record when this invoice was made, so none is shown.';
+  if (v.fx.flag || v.fx.inr_equiv_minor == null) return 'INR equivalent: not available. No exchange rate was on record when this receipt was made, so none is shown.';
   return `INR equivalent ${money(v.fx.inr_equiv_minor, 'INR')} at 1 ${v.fx.currency} = ${rateText(v.fx.rate_x10000, 'INR')} (${v.fx.rate_source}, rate of ${fmtDate(v.fx.rate_date)}).`;
 }
 
@@ -42,7 +43,7 @@ function shortParts(v) {
   const c = v.payment.currency, ind = c === 'INR', st = v.statement;
   const paid = money(v.paid_minor, c);
   const bought = credits(st.purchased_credits, ind);
-  const sold = `you paid ${paid} through Razorpay to IT Services by Rajat Agarwal and received ${bought} Moneypenny Credits.`;
+  const sold = `you paid ${paid} through Razorpay to IT Services by Rajat Agarwal and received ${bought} credits.`;
   let used;
   if (!st.applied.length) used = 'No credits have been used yet.';
   else if (st.applied.length === 1) {
@@ -101,14 +102,14 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
   const c = v.payment.currency, ind = c === 'INR', b = v.brand, st = v.statement;
   const kv = (rows) => `<table class="kv">${rows.map(([k, val]) => `<tr><td>${esc(k)}</td><td>${esc(val)}</td></tr>`).join('')}</table>`;
   const itemRows = b.fields.map(([label, key]) => [label, v.item[key] ?? DASH]);
-  const detailRows = [['Invoice no.', v.number], ['Invoice date', fmtDate(v.issued_at)], ['Order ref.', v.order_ref ?? DASH], ['Invoice type', typeText(v)], ['Currency', currencyText(v)]];
+  const detailRows = [['Receipt no.', v.number], ['Receipt date', fmtDate(v.issued_at)], ['Order ref.', v.order_ref ?? DASH], ['Receipt type', typeText(v)], ['Currency', currencyText(v)]];
   if (v.fx) detailRows.push(['INR equivalent', v.fx.inr_equiv_minor == null ? 'not available' : money(v.fx.inr_equiv_minor, 'INR')]);
   const ledger = [
     `<tr><td>Opening balance</td><td class="r">${credits(st.opening_credits, ind)}</td><td class="r">${money(st.opening_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
-    `<tr><td>Credits purchased (this invoice)</td><td class="r">+ ${credits(st.purchased_credits, ind)}</td><td class="r">${money(st.purchased_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
+    `<tr><td>Credits purchased (this receipt)</td><td class="r">+ ${credits(st.purchased_credits, ind)}</td><td class="r">${money(st.purchased_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
     ...st.applied.map((a) => `<tr><td>Credits applied to ${esc(itemWord(v))} <b>${esc(a.item_id ?? DASH)}</b>${a.item_name ? ` (${esc(a.item_name)})` : ''}
       <div class="muted">${esc(b.item_label)} cost on purchase date: ${esc(money(a.value_minor, c))} = ${credits(a.credits, ind)} MPC${a.item_date ? ` · ${esc(a.item_date)}` : ''}</div>
-      <div class="muted">Moneypenny credit transaction ID: <b>${esc(a.mpc_txn_id)}</b></div></td><td class="r">&minus; ${credits(a.credits, ind)}</td><td class="r">${money(a.value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`),
+      <div class="muted">Credit transaction ID: <b>${esc(a.mpc_txn_id)}</b></div></td><td class="r">&minus; ${credits(a.credits, ind)}</td><td class="r">${money(a.value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`),
     `<tr class="bal"><td>Closing balance (credits left)</td><td class="r">${credits(st.closing_credits, ind)}</td><td class="r">${money(st.closing_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
   ].join('\n    ');
   const sp = shortParts(v);
@@ -120,20 +121,20 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invoice ${esc(v.number)} · ${esc(b.name)}</title>
+<title>Receipt ${esc(v.number)} · ${esc(b.name)}</title>
 <style>${CSS}</style>
 </head>
 <body>
 <div class="sheet">
-  ${link ? `<div class="viewbar noprint"><a href="${esc(link)}">Open or print this invoice online</a></div>` : ''}
+  ${link ? `<div class="viewbar noprint"><a href="${esc(link)}">Open or print this receipt online</a></div>` : ''}
   <table class="headt"><tr>
     ${logo}
     <td class="brand"><h1>${esc(b.header)}</h1>${b.tagline ? `<div class="tag">${esc(b.tagline)}</div>` : ''}</td>
-    <td class="doc"><div class="title">INVOICE</div><div class="paid">&#10003; PAID IN FULL</div></td>
+    <td class="doc"><div class="title">RECEIPT</div><div class="paid">&#10003; PAID IN FULL</div></td>
   </tr></table>
 
   <table class="grid"><tr>
-    <td><div class="box"><h3>Invoice details</h3>${kv(detailRows)}</div></td>
+    <td><div class="box"><h3>Receipt details</h3>${kv(detailRows)}</div></td>
     <td><div class="box"><h3>Billed to</h3>${kv([['Customer', v.buyer.name ?? DASH], ['E-mail', v.buyer.email], ['Account ID', v.buyer.account_ref]])}</div></td>
     <td><div class="box"><h3>${esc(b.item_label)}</h3>${kv(itemRows)}</div></td>
   </tr></table>
@@ -157,7 +158,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     <tr><th style="width:4%">#</th><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount</th></tr>
     ${v.lines.map((l, i) => `<tr>
       <td>${i + 1}</td>
-      <td><b>Moneypenny Credits (${esc(l.credit_word)})</b>
+      <td><b>Credits (${esc(l.credit_word)})</b>
         <div class="muted">Pack of ${credits(l.credits, ind)} credits, bought for use on ${esc(b.name)}${b.usage === 'games' ? ' games' : ''}.</div></td>
       <td class="r">${l.qty} pack</td>
       <td class="r">${esc(money(l.unit_minor, c))}</td>
@@ -172,13 +173,13 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     <tr class="due"><td>Balance due</td><td class="r">${esc(money(v.due_minor, c))}</td></tr>
   </table>
 
-  <h2><span class="ic">&#9673;</span>Credit statement · Moneypenny Credits (MPC)</h2>
-  <div class="muted" style="margin-bottom:5px">Internal accounting is done in Moneypenny Credits. Values below are at the rate on the purchase date.</div>
+  <h2><span class="ic">&#9673;</span>Credit statement · Credits (MPC)</h2>
+  <div class="muted" style="margin-bottom:5px">Values below are at the rate on the purchase date.</div>
   <table class="ledger">
     <tr><th>Particulars</th><th class="r">Credits (MPC)</th><th class="r">Value (${esc(sym)})</th></tr>
     ${ledger}
   </table>
-  <div class="muted" style="margin-top:4px">Rate on purchase date: 1 MPC = ${esc(rateText(st.rate_x10000, c))} (${esc(money(v.total_minor, c))} &divide; ${credits(st.purchased_credits, ind)} MPC). Credits left stay in your Moneypenny account for ${esc(b.next_use)}.</div>
+  <div class="muted" style="margin-top:4px">Rate on purchase date: 1 MPC = ${esc(rateText(st.rate_x10000, c))} (${esc(money(v.total_minor, c))} &divide; ${credits(st.purchased_credits, ind)} MPC). Credits left stay in your account for ${esc(b.next_use)}.</div>
 
   <div class="note">
     <b>In short:</b> ${esc(sp.sold)} ${esc(sp.used)}${esc(sp.left)}
@@ -187,7 +188,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
   <div class="foot">
     <div class="own">${esc(b.header)} is a brand owned by IT SERVICES BY RAJAT AGARWAL</div>
     <div class="web">&#127760; ${esc(b.website)}${b.mailbox ? ` &nbsp;·&nbsp; &#9993; ${esc(b.mailbox)}` : ''} &nbsp;·&nbsp; India</div>
-    <div class="small">This invoice is issued after payment is received and is made by computer. ${esc(b.thanks)}</div>
+    <div class="small">This receipt is issued after payment is received and is made by computer. ${esc(b.thanks)}</div>
     <div class="mark">&#2407;&#2409;&#2415;</div>
   </div>
 </div>
@@ -200,25 +201,25 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
 export function renderText(v, { link = null } = {}) {
   const c = v.payment.currency, ind = c === 'INR', b = v.brand, st = v.statement, sp = shortParts(v), fx = fxLine(v);
   const L = [];
-  L.push(`${b.header}`, ...(b.tagline ? [b.tagline] : []), '', `INVOICE · PAID IN FULL`, '');
-  L.push('Invoice details', `  Invoice no.: ${v.number}`, `  Invoice date: ${fmtDate(v.issued_at)}`, `  Order ref.: ${v.order_ref ?? DASH}`, `  Invoice type: ${typeText(v)}`, `  Currency: ${currencyText(v)}`);
+  L.push(`${b.header}`, ...(b.tagline ? [b.tagline] : []), '', `RECEIPT · PAID IN FULL`, '');
+  L.push('Receipt details', `  Receipt no.: ${v.number}`, `  Receipt date: ${fmtDate(v.issued_at)}`, `  Order ref.: ${v.order_ref ?? DASH}`, `  Receipt type: ${typeText(v)}`, `  Currency: ${currencyText(v)}`);
   if (v.fx) L.push(`  INR equivalent: ${v.fx.inr_equiv_minor == null ? 'not available' : money(v.fx.inr_equiv_minor, 'INR')}`);
   L.push('', 'Billed to', `  Customer: ${v.buyer.name ?? DASH}`, `  E-mail: ${v.buyer.email}`, `  Account ID: ${v.buyer.account_ref}`);
   L.push('', b.item_label, ...b.fields.map(([label, key]) => `  ${label}: ${v.item[key] ?? DASH}`));
   L.push('', 'Payment received', `  Paid on: ${fmtDate(v.payment.paid_at)}`, `  Payment made through: ${ind ? 'Razorpay (UPI / card / net banking)' : 'Razorpay'}`, '  Payee: IT Services by Rajat Agarwal', `  Razorpay transaction no.: ${v.payment.rzp_payment_id}`, `  Date: ${fmtDate(v.payment.paid_at)}`, `  Time (IST): ${fmtTime(v.payment.paid_at)}`, `  Amount: ${money(v.payment.amount_minor, c)}`);
   if (fx) L.push(`  ${fx}`);
   L.push('', 'What was sold');
-  for (const [i, l] of v.lines.entries()) L.push(`  ${i + 1}. Moneypenny Credits (${l.credit_word}) - Pack of ${credits(l.credits, ind)} credits, bought for use on ${b.name}${b.usage === 'games' ? ' games' : ''}.`, `     Qty: ${l.qty} pack   Unit price: ${money(l.unit_minor, c)}   Amount: ${money(l.amount_minor, c)}`);
+  for (const [i, l] of v.lines.entries()) L.push(`  ${i + 1}. Credits (${l.credit_word}) - Pack of ${credits(l.credits, ind)} credits, bought for use on ${b.name}${b.usage === 'games' ? ' games' : ''}.`, `     Qty: ${l.qty} pack   Unit price: ${money(l.unit_minor, c)}   Amount: ${money(l.amount_minor, c)}`);
   L.push(`  Sub-total: ${money(v.subtotal_minor, c)}`, `  Discount: ${money(v.discount_minor, c)}`, `  Total: ${money(v.total_minor, c)}`, `  Amount paid: ${money(v.paid_minor, c)}`, `  Balance due: ${money(v.due_minor, c)}`);
-  L.push('', 'Credit statement - Moneypenny Credits (MPC)', 'Internal accounting is done in Moneypenny Credits. Values below are at the rate on the purchase date.');
-  L.push(`  Opening balance: ${credits(st.opening_credits, ind)} MPC = ${money(st.opening_value_minor, c)}`, `  Credits purchased (this invoice): + ${credits(st.purchased_credits, ind)} MPC = ${money(st.purchased_value_minor, c)}`);
-  for (const a of st.applied) L.push(`  Credits applied to ${itemWord(v)} ${a.item_id ?? DASH}${a.item_name ? ` (${a.item_name})` : ''}: − ${credits(a.credits, ind)} MPC = ${money(a.value_minor, c)}`, `     Moneypenny credit transaction ID: ${a.mpc_txn_id}`);
+  L.push('', 'Credit statement - Credits (MPC)', 'Values below are at the rate on the purchase date.');
+  L.push(`  Opening balance: ${credits(st.opening_credits, ind)} MPC = ${money(st.opening_value_minor, c)}`, `  Credits purchased (this receipt): + ${credits(st.purchased_credits, ind)} MPC = ${money(st.purchased_value_minor, c)}`);
+  for (const a of st.applied) L.push(`  Credits applied to ${itemWord(v)} ${a.item_id ?? DASH}${a.item_name ? ` (${a.item_name})` : ''}: − ${credits(a.credits, ind)} MPC = ${money(a.value_minor, c)}`, `     Credit transaction ID: ${a.mpc_txn_id}`);
   L.push(`  Closing balance (credits left): ${credits(st.closing_credits, ind)} MPC = ${money(st.closing_value_minor, c)}`);
-  L.push(`  Rate on purchase date: 1 MPC = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} MPC). Credits left stay in your Moneypenny account for ${b.next_use}.`);
+  L.push(`  Rate on purchase date: 1 MPC = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} MPC). Credits left stay in your account for ${b.next_use}.`);
   L.push('', `In short: ${sp.sold} ${sp.used}${sp.left}`);
-  if (link) L.push('', `Open or print this invoice online: ${link}`);
-  L.push('', '-----', `${b.header} is a brand owned by IT SERVICES BY RAJAT AGARWAL`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This invoice is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
+  if (link) L.push('', `Open or print this receipt online: ${link}`);
+  L.push('', '-----', `${b.header} is a brand owned by IT SERVICES BY RAJAT AGARWAL`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
   return L.join('\n');
 }
 
-export const emailSubject = (v) => `Invoice ${v.number} · ${v.brand.name}`;
+export const emailSubject = (v) => `Receipt ${v.number} · ${v.brand.name}`;

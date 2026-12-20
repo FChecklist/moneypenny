@@ -136,8 +136,8 @@ test('the type follows the payment currency only: INR is Indian (IN), USD is for
   assert.equal(ex.series.IN.length, 1); assert.equal(ex.series.EX.length, 1);
   assert.ok(ex.series.IN.every((i) => i.currency === 'INR') && ex.series.EX.every((i) => i.currency !== 'INR'), 'the two series are never mixed');
   const page = await html(s, inr.confirm.invoice_id);
-  assert.match(page, /Invoice type<\/td><td>Indian \(INR\)/);
-  assert.match(await html(s, usd.confirm.invoice_id), /Invoice type<\/td><td>Foreign currency/);
+  assert.match(page, /Receipt type<\/td><td>Indian \(INR\)/);
+  assert.match(await html(s, usd.confirm.invoice_id), /Receipt type<\/td><td>Foreign currency/);
 });
 
 // ---------- an invoice is never edited ----------
@@ -266,7 +266,7 @@ test('all 7 product rows render with only their own brand words, the exact foote
       const lines = out.split('\n').map((l) => l.trim());
       assert.ok(lines.includes(webLine), row.key + ' ' + label + ': exact website line');
       assert.ok(lines.includes(ownLine), row.key + ' ' + label + ': exact owner line');
-      assert.ok(out.includes('This invoice is issued after payment is received and is made by computer.'));
+      assert.ok(out.includes('This receipt is issued after payment is received and is made by computer.'));
       assert.ok(label === 'page' ? out.includes('&#2407;&#2409;&#2415;') : out.includes('१३९'), `${row.key} ${label}: 139 mark`);
       for (const [, k] of row.fields) assert.ok(out.includes(`Val-${k}`), `${row.key} ${label}: item field ${k}`);
       // nobody else's words
@@ -283,7 +283,7 @@ test('all 7 product rows render with only their own brand words, the exact foote
       assert.ok(!/\bfree\b/i.test(out.replace(/<style[\s\S]*?<\/style>/g, '')), `${row.key} ${label}: "free"`);
       assert.ok(!/GST/i.test(out), `${row.key} ${label}: GST line`);
       assert.ok(!/[☐☑☒]|type="checkbox"/.test(out), `${row.key} ${label}: tick box`);
-      for (const word of ['Invoice no.', 'Invoice date', 'Billed to', ...(label === 'page' ? ['Description'] : []), 'Qty', 'Unit price', 'Sub-total', 'Discount', 'Total', 'Amount paid', 'Balance due', 'Opening balance', 'Closing balance']) assert.ok(out.includes(word), `${row.key} ${label}: ${word}`);
+      for (const word of ['Receipt no.', 'Receipt date', 'Billed to', ...(label === 'page' ? ['Description'] : []), 'Qty', 'Unit price', 'Sub-total', 'Discount', 'Total', 'Amount paid', 'Balance due', 'Opening balance', 'Closing balance']) assert.ok(out.includes(word), `${row.key} ${label}: ${word}`);
     }
     if (row.key === 'dpdp') assert.ok(!results.dpdp.page.includes('✉') && !results.dpdp.page.includes('&#9993;'), 'no mailbox is printed when none is fixed');
   }
@@ -292,7 +292,7 @@ test('all 7 product rows render with only their own brand words, the exact foote
   assert.ok(!results.rwa.page.includes('$'));
   assert.ok(results.hoa.text.includes('$ 34.00') && !results.hoa.text.includes('₹'));
   // section order is the approved one
-  const order = ['Invoice details', 'Billed to', 'Payment received', 'What was sold', 'Credit statement', 'In short', 'is a brand owned by'];
+  const order = ['Receipt details', 'Billed to', 'Payment received', 'What was sold', 'Credit statement', 'In short', 'is a brand owned by'];
   const idx = order.map((w) => results.housie.page.indexOf(w));
   assert.deepEqual([...idx].sort((a, b) => a - b), idx, 'sections are in the approved order');
 });
