@@ -1,7 +1,9 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: the rupee convert line needs a daily rate row (src/wallet.js:77); these tests seed one.
 // One test (or more) for every finding of independent audit 2.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, bal, buy, event, DAY } from './helpers.js';
+import { overrideRate } from '../src/fx.js';
 import { verifyBalances } from '../src/ledger.js';
 import { reconcileAll } from '../src/reconcile.js';
 import { canonEmail, normEmail, ref } from '../src/util.js';
@@ -84,6 +86,7 @@ test('frozen account: no convert line and can_convert is 0; a tax rate that leav
   await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000 });
   await sale(s.api, { sale_ref: 'S1', cash_minor: 20000 }); // 2000 credits
   s.clock.t += 8 * DAY;
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate'); // the rupee line needs a daily rate row (src/wallet.js:77)
   let b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
   assert.ok(b.display.convert_line);
