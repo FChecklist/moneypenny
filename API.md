@@ -123,5 +123,5 @@ machine-readable contract is `contract/v1/openapi.json`.
 
 ## Currency display
 
-Default name `Moneypenny`, label `moneypenny`, symbol `coin` (a built-in icon). Text is never a bare symbol:
-`150 Moneypenny = US$1.50 (about ₹X)`. A `terms_url` setting links the terms.
+Default name `Credits`, label `credits`, symbol `coin` (a built-in icon). Text is never a bare symbol:
+`150 Credits = US$1.50 (about ₹X)`. A tenant that already stores other values keeps them. A `terms_url` setting links the terms.

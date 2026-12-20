@@ -6,7 +6,7 @@
 
 ## What is built
 - Credit ledger (append-only, hash-chained), lots/buckets (bought, bonus, commission), holds, spend gate, `buy_credits` via a rail outbox (stub rail), payment notice, conversion requests (records only, no payout), reconcile views, FX table (daily, margin 5%, 120-minute order lock), AI-ready API (scoped keys, ask-only AI key, approvals, kill switch, Hub status file), OpenAPI contract in `contract/v1/openapi.json`, balance widget with built-in coin icon.
-- Currency default: name "Moneypenny", label "moneypenny", symbol = built-in coin icon, `terms_url` setting. Display text never a bare symbol.
+- Currency default: name "Credits", label "credits", symbol = built-in coin icon, `terms_url` setting. Display text never a bare symbol.
 - Cloudflare executor: one SQLite-backed Durable Object (`src/do.js`, `src/worker.js`), not plain D1 (D1 has no interactive transactions).
 
 ## Tests

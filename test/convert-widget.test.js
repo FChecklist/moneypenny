@@ -41,7 +41,8 @@ test('hold, minimum and amount rules; request only records, never pays', async (
   s.clock.t += 7 * DAY;
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
-  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$20.00 (before deductions)');
+  // default payout currency is INR: the line gives the rupee amount at the current rate, not the US$ face value
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = ₹1,400 at the current rate, before deductions');
   assert.equal((await conv(s.api, 1000)).body.error.code, 'below_minimum'); // min 1500
   assert.equal((await conv(s.api, 2500)).body.error.code, 'more_than_convertible');
   const ok = await conv(s.api, 1600);
@@ -120,4 +121,13 @@ test('no secrets or keys committed: no long hex/base64 strings in source', async
   };
   walk('.');
   assert.deepEqual(bad, []);
+});
+
+test('the convert line gives the US$ amount when the payout is in USD, before deductions', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$20.00, before deductions');
 });

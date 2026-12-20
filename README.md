@@ -1,7 +1,7 @@
 # Corporate Moneypenny
 
-A small ledger that keeps **Moneypenny** for people: what they have, what they spent, what they earned.
-The currency name, unit word and symbol are tenant settings (default name "Moneypenny", label "moneypenny", symbol = the built-in coin icon). 100 credits = US$1 (also a setting). One balance on screen. Phase 0: runs on this laptop only. Nothing is live.
+A small ledger that keeps **credits** for people: what they have, what they spent, what they earned.
+The currency name, unit word and symbol are tenant settings (default name "Credits", label "credits", symbol = the built-in coin icon; a tenant that already stores other values keeps them). 100 credits = US$1 (also a setting). One balance on screen. Phase 0: runs on this laptop only. Nothing is live.
 
 **Status:** local build. Not deployed. No payments, no cash-out, no real accounts.
 `product_name` is stored per tenant, but no payer output reads it. The code name is MNP.

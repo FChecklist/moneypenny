@@ -1,20 +1,23 @@
 # Changelog
 
 ## 0.5.8 - 2026-12-20 (payer wording; NOT deployed)
-Plain words: the receipt page and e-mails say "Credits" and "Receipt". Documents already issued also show as Receipts on deploy. That needs owner approval first (deploy gate below).
-- DEPLOY GATE (owner): every already-issued invoice shows as a Receipt on deploy. Receipt pages are rendered from the stored row on each request (src/invoice/routes.js:118-123). The stored row keeps kind 'invoice' and is not changed (migrations/0006_invoices.sql:2, :45).
+Plain words: the receipt page and e-mails say "Credits" and "Receipt". Items below still show old wording, a forbidden word, or a tax term.
+- DEPLOY GATE (owner approval needed before deploy): every invoice already issued shows as a Receipt once deployed. Receipt pages are rendered from the stored row on each request (src/invoice/routes.js:118-123). The stored row is not changed; it keeps kind 'invoice' (migrations/0006_invoices.sql:27 default, :2 and :45 no edits).
+- Receipt e-mails already in payers' mailboxes keep the word "Invoice". Nothing here resends them.
 - Defaults: currency name `Credits`, unit `credits`, product name `Corporate Credits` (src/settings.js:9-11). No payer output reads the product name (src/settings.js:9).
-- Stored tenant rows are not rewritten. A tenant with a missing row gets the new default (src/settings.js:83-84).
-- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). Credit labels read "Credits", not "MPC" (src/invoice/render.js:161, 176, 214-218). Transaction IDs still start with MPC- (src/invoice/engine.js:158, shown at src/invoice/render.js:112).
-- Receipt copy hard-codes "Credits" and ignores currency_name (src/invoice/render.js:161).
-- Conversion messages: "Conversion is not available yet." (src/convert.js:28) and "Nothing would be left to pay out." (src/convert.js:48). The convert line now ends "(before deductions)" (src/wallet.js:87).
-- Successful conversion answers return tds_minor and gst_minor (src/convert.js:68). gst_minor is always 0 (src/convert.js:22). These answers are not in the scan.
-- product_binding_enforced: the doc now says when the check runs (src/settings.js:53). RULES.md regenerated (scripts/gen-rules.js). test/rules-doc.test.js checks the match.
+- Stored tenant rows are not rewritten. A tenant with a missing row gets the new default (src/settings.js:83-84). A tenant that already stores "Moneypenny" keeps it on the balance, widget, quote and convert line (src/wallet.js:81, src/gate.js:81, src/settings.js:241). The receipt says "Credits" whatever the setting (src/invoice/render.js:161).
+- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). Credit labels read "Credits" (src/invoice/render.js:161, 176, 214-218). Transaction IDs still start with MPC- (src/invoice/engine.js:158, printed at src/invoice/render.js:112).
+- Convert line (src/wallet.js:90): the amount is the payout in conversion_currency, before deductions. US$ is shown only for a USD payout. For INR the line gives the rupee amount at the current rate (test/convert-widget.test.js:45, 126).
+- Conversion messages: "Conversion is not available yet." (src/convert.js:28) and "Nothing would be left to pay out." (src/convert.js:48).
+- Successful conversion answers return tds_minor and gst_minor (src/convert.js:68). gst_minor is always 0 (src/convert.js:22). Not in the scan.
+- product_binding_enforced: the schema doc now says when the check runs (src/settings.js:53). Invoice read routes check the product regardless of the setting (src/invoice/routes.js:46).
+- RULES.md regenerated (scripts/gen-rules.js) and checked by test/rules-doc.test.js.
 - Still shown: the receipt e-mail link host moneypenny.corporatetambola.com (src/api.js:144 default; src/invoice/render.js:220). The scan removes that host only.
-- Still shown: stored invoices written before this release keep "Moneypenny Credits" in their snapshot (src/invoice/engine.js:116 writes new snapshots only). Product billing pages read that snapshot via GET /v1/invoices/{id} (src/invoice/routes.js:43-47, src/api.js:163).
+- Still shown: stored invoices written before this release keep "Moneypenny Credits" in their snapshot (src/invoice/engine.js:116 writes new snapshots only). Product billing pages read it through GET /v1/invoices/{id} (src/invoice/routes.js:43-47; src/api.js:163).
 - Still shown: "invoice" in API error answers (src/invoice/routes.js:45, 71).
 - contract/v1/examples.json:16 keeps the symbol "MC".
-- test/payer-wording.test.js:12 scans USD and INR receipts, e-mails, balance, quote, health, conversion errors and the key-only invoice 404. It does not cover TDS, MPC or "invoice".
+- Docs still describing the old wording are listed in the PR body (known limits).
+- test/payer-wording.test.js:12 scans receipts (USD and INR; the product housie only), e-mails, balance, quote, health, conversion errors and the key-only invoice 404. It does not cover TDS, MPC or "invoice".
 - scripts/scan-words.js checks seven words (scripts/scan-words.js:6). It is not wording evidence.
 
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)

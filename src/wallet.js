@@ -1,6 +1,7 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: balance display; the convert line states the payout currency and says the amount is before deductions.
 // Lots, balance, expiry, and the ways credit comes in (purchase, rule event, hand-given bonus).
 import { ApiError, DAY, newId, int, ref, str, isUniqueError, canonEmail, normEmail } from './util.js';
-import { getSettings, creditsFromMinor, fmtUsd, fmtCredits, creditsText, COIN_SVG } from './settings.js';
+import { getSettings, creditsFromMinor, fmtUsd, fmtCredits, creditsText, fmtInr, COIN_SVG } from './settings.js';
 import { calculate } from './convert.js';
 import { ensureAccount, findAccount, addPaid, emailOrThrow } from './accounts.js';
 import { post } from './ledger.js';
@@ -69,6 +70,8 @@ export async function getBalance(ctx, email, { details = false } = {}) {
     const net = convertible && acc.status !== 'frozen' && convert >= s.conversion_min_credits ? calculate(s, convert).net_minor : 0;
     r = { balance, can_convert: net > 0 ? convert : 0, settling, next_expiry: next };
   }
+  // The convert line shows the payout amount in the payout currency (conversion_currency), before TDS. US$ is shown only when that currency is USD.
+  const conv = r.can_convert > 0 ? calculate(s, r.can_convert) : null;
   const out = {
     ...r,
     by_currency: byCurrency,
@@ -84,7 +87,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
       credits: r.balance,
       amount: fmtCredits(r.balance),
       usd: fmtUsd(s, r.balance),
-      convert_line: r.can_convert > 0 ? `${s.wording_convert_line.replace('{amount}', creditsText(s, r.can_convert))} (before deductions)` : null, // US$ is the gross amount; TDS comes off the payout
+      convert_line: conv ? `${s.wording_convert_line.replace('{amount}', conv.currency === 'USD' ? creditsText(s, r.can_convert) : `${fmtCredits(r.can_convert)} ${s.currency_name} = ${fmtInr(conv.gross_minor)} at the current rate`)}, before deductions` : null,
       settling_line: r.settling > 0 ? s.wording_settling_line.replace('{amount}', creditsText(s, r.settling)) : null,
       theme: s.theme_enabled ? { name: s.theme_name, accent: s.theme_accent } : null,
     },

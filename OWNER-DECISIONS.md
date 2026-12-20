@@ -4,7 +4,7 @@ Nothing here is final. Every default is a setting and can change without code.
 
 | # | Decision | Default used in Phase 0 | Where to change |
 |---|---|---|---|
-| 1 | Name and code | Public name: not set in code (`product_name` is stored but no payer output reads it; its default is now Corporate Credits). Code MNP. No trademark check done. Home `Moneypenny.corporatetambola.com` is not set up. Whether IT Services gets code KSH or MNP is open. | `product_name` |
+| 1 | Name and code | No public name is shown: `product_name` is stored, but no payer output reads it (default Corporate Credits, src/settings.js:9). Code MNP. No trademark check done. Home `Moneypenny.corporatetambola.com` is not set up. Whether IT Services gets code KSH or MNP is open. | `product_name` |
 | 2 | Public repo | Not created. Code is written to be public: no secrets, rules in the database, all-rights-reserved LICENSE. | owner |
 | 3 | Real price plus credit balance (no "was/now" price) | Yes: the API only ever deals in the real order amount and the credit applied. | product copy |
 | 4a | Welcome bonus | **Once only** per person | rule `mode: once` |
@@ -19,7 +19,7 @@ Nothing here is final. Every default is a setting and can change without code.
 Design rules from the owner (17 Nov): Moneypenny is a separate product, linked to games and other products by API only, with no end-user login or page. It is the complete credit register (rates locked per entry, real-money value, TDS/GST fields, outside payment id). Conversion is a calculating skeleton behind a stub payment rail, off by default. Payments reach it only through IT Services' `purchase` key.
 
 Added 17 Nov (gate and rates), all settings:
-- Currency name "Moneypenny" (tenant setting; no $ sign as the unit). The word is visible to end users, so the trademark check applies to it.
+- Currency name default "Credits" (src/settings.js:10; tenant setting; no $ sign as the unit). A tenant that already stores "Moneypenny" keeps it, and payers see it on the balance, widget, quote and convert line. The trademark check applies to any name shown to users.
 - Daily rate: fixed per UTC day. **No approval gate on jumps** (owner ruling 17 Nov): a big but valid move is accepted and only noted. A rate that is missing, zero, negative or not a number is rejected, yesterday's rate is kept and an alert (`fx.rate_rejected`) is raised. The last good rate is used up to 24 hours (`fx_max_age_hours`; owner decision 27 Nov 2026, was 72), then new INR orders pause (USD still works). Rate = USD/INR at 00:00 GMT for the UTC day; an order keeps its rate 120 minutes; margin 5%; a late payment is credited at the then-current rate. Real sources: Exchange Rate API (`er-api`), then fawaz currency-api (`fawaz`) as fallback. INR orders are refused (503 `rate_source_not_configured`) while the active rate came from the stub.
 - FX margin default **5%** (`fx_margin_bps` 500, a tenant setting). INR prices round up to the whole rupee.
 - Order lock: **120 minutes** (`rate_lock_minutes`). Inside it an order keeps its rate and credits. After it an unpaid order is marked failed, but a payment that still arrives is credited, re-priced at the then-current rate (money is never kept without credits).
