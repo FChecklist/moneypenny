@@ -1,10 +1,39 @@
+# Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: run the test suite on every push and pull request.
+# A manual run (workflow_dispatch) can also run the W2 proofs: the base proof (the payer-wording test fails on base_sha)
+# and one mutation check (A, B or C; the test must catch it). Nothing here deploys, merges or uses a secret.
+# Pinned: actions/checkout v4 (11d5960a...) and actions/setup-node v4 (49933ea5...) in the new jobs are pinned by full commit SHA.
 name: tests
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: "Base commit for the base proof (full commit SHA)"
+        required: false
+        default: ""
+        type: string
+      base_proof:
+        description: "Run the base proof: test/payer-wording.test.js must fail on base_sha"
+        required: false
+        default: false
+        type: boolean
+      mutation:
+        description: "Run one mutation check (A, B or C); test/payer-wording.test.js must catch it"
+        required: true
+        default: "none"
+        type: choice
+        options:
+          - none
+          - A
+          - B
+          - C
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -13,3 +42,45 @@ jobs:
       - run: npm test
       - run: MNP_DB=do npm test
       - run: npm run scan
+
+  base-proof:
+    if: github.event_name == 'workflow_dispatch' && inputs.base_proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          path: head
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.base_sha }}
+          fetch-depth: 0
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Copy the new test file onto the base commit
+        run: cp head/test/payer-wording.test.js base/test/payer-wording.test.js
+      - name: Run the new test on the base commit (must fail)
+        working-directory: base
+        run: bash ../head/tools/base-proof.sh test/payer-wording.test.js "forbidden word found"
+
+  mutation:
+    if: github.event_name == 'workflow_dispatch' && inputs.mutation != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Put one banned thing back and require the new test to fail
+        env:
+          MUTATION: ${{ inputs.mutation }}
+        run: bash tools/mutation-check.sh "$MUTATION"
