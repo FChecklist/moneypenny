@@ -144,6 +144,10 @@
       "status": 422,
       "meaning": "Commission can only be a percent of cash received."
     },
+    "conversion_no_rate_source": {
+      "status": 503,
+      "meaning": "Conversion is not available: no real exchange-rate source is set up."
+    },
     "conversion_not_configured": {
       "status": 409,
       "meaning": "Conversion is not available yet."

@@ -34,7 +34,7 @@ export async function convertRequest(ctx, b) {
   const acc = await findAccount(ctx, b.email);
   if (!acc) throw new ApiError(404, 'no_account', 'No such person.');
   if (acc.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');
-  if (s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'rate_source_not_configured', 'Conversion is not available: no real exchange-rate source is set up.'); // a stub row holds sample numbers (gate.js:115 refuses stub INR orders too)
+  if (s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'conversion_no_rate_source', 'Conversion is not available: no real exchange-rate source is set up.'); // a stub row holds sample numbers (gate.js:115 refuses stub INR orders too)
   if (s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly.');
   const credits = int(b.credits, 'credits', { min: 1 });
   if (credits < s.conversion_min_credits) throw new ApiError(422, 'below_minimum', `The smallest request is ${s.conversion_min_credits} credits.`);

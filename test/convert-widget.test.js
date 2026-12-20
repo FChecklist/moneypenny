@@ -171,8 +171,8 @@ test('the rupee line is hidden when the daily rate row came from the stub source
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
   assert.equal(b.display.convert_line, null);
-  // a request is refused too, so the stub rate is never recorded as a conversion (convert.js: rate_source_not_configured)
-  assert.equal((await conv(s.api, 2000)).body.error.code, 'rate_source_not_configured');
+  // a request is refused too, so the stub rate is never recorded as a conversion (convert.js: conversion_no_rate_source)
+  assert.equal((await conv(s.api, 2000)).body.error.code, 'conversion_no_rate_source');
 });
 
 test('the US$ convert line equals the recorded gross when credits_per_usd is 3 (floored, as the request records it)', async () => {
