@@ -1,23 +1,28 @@
 # Changelog
 
 ## 0.5.8 - 2026-12-20 (payer wording; NOT deployed)
-Plain words: the receipt page and e-mails say "Credits" and "Receipt". Items below still show old wording, a forbidden word, or a tax term.
-- DEPLOY GATE (owner approval needed before deploy): every invoice already issued shows as a Receipt once deployed. Receipt pages are rendered from the stored row on each request (src/invoice/routes.js:118-123). The stored row is not changed; it keeps kind 'invoice' (migrations/0006_invoices.sql:27 default, :2 and :45 no edits).
-- Receipt e-mails already in payers' mailboxes keep the word "Invoice". Nothing here resends them.
+Plain words: the receipt page and e-mails say "Credits" and "Receipt". The convert line gives the gross amount in the payout currency, before deductions. Some old wording still shows; it is listed below.
+- DEPLOY GATE (owner approval needed before deploy):
+  - Every invoice already issued shows as a Receipt once deployed. Receipt pages are rendered from the stored row on each request (src/invoice/routes.js:118-123). The stored row is not changed; it keeps kind 'invoice' (migrations/0006_invoices.sql:27).
+  - Document type: the owner or CA must approve the Receipt classification, not only the display change. Numbering stays ITS/<series>/<fy>/<seq> (src/invoice/engine.js:40-44), the stored kind stays 'invoice', and the export still lists invoices (src/invoice/routes.js:84-94).
+  - Rupee line: for a tenant with conversion_enabled on and tds_rate_bps set, the default INR payout changes the convert line from "You can convert 2,000 Moneypenny = US$20.00" (base src/wallet.js:87) to "You can convert 2,000 Credits = ₹1,400 at the current rate, before deductions" (₹1,400 is at the test rate of ₹70 per US$1, test/convert-widget.test.js). The owner and counsel must approve the rupee line: the terms setting calls the credits "an artificial in-product currency" (src/settings.js:13). Conversion is off by default (src/settings.js:45).
+- Stored tenant rows are not rewritten. createTenant writes every default as a row (src/admin.js:19-23; seedDefaults in src/settings.js:198-202), so the missing-row fallback (src/settings.js:83-84) reaches almost no existing tenant. A live tenant that stores the old name "Moneypenny" keeps it on the balance label (src/wallet.js:86), the widget, the quote (src/gate.js:81) and the convert line. A live tenant that stores the old default unit_label "moneypenny" keeps it in the quote credits_text (src/gate.js:80) and the balance unit (src/wallet.js:91).
 - Defaults: currency name `Credits`, unit `credits`, product name `Corporate Credits` (src/settings.js:9-11). No payer output reads the product name (src/settings.js:9).
-- Stored tenant rows are not rewritten. A tenant with a missing row gets the new default (src/settings.js:83-84). A tenant that already stores "Moneypenny" keeps it on the balance, widget, quote and convert line (src/wallet.js:81, src/gate.js:81, src/settings.js:241). The receipt says "Credits" whatever the setting (src/invoice/render.js:161).
-- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). Credit labels read "Credits" (src/invoice/render.js:161, 176, 214-218). Transaction IDs still start with MPC- (src/invoice/engine.js:158, printed at src/invoice/render.js:112).
-- Convert line (src/wallet.js:90): the amount is the payout in conversion_currency, before deductions. US$ is shown only for a USD payout. For INR the line gives the rupee amount at the current rate (test/convert-widget.test.js:45, 126).
-- Conversion messages: "Conversion is not available yet." (src/convert.js:28) and "Nothing would be left to pay out." (src/convert.js:48).
-- Successful conversion answers return tds_minor and gst_minor (src/convert.js:68). gst_minor is always 0 (src/convert.js:22). Not in the scan.
-- product_binding_enforced: the schema doc now says when the check runs (src/settings.js:53). Invoice read routes check the product regardless of the setting (src/invoice/routes.js:46).
-- RULES.md regenerated (scripts/gen-rules.js) and checked by test/rules-doc.test.js.
-- Still shown: the receipt e-mail link host moneypenny.corporatetambola.com (src/api.js:144 default; src/invoice/render.js:220). The scan removes that host only.
-- Still shown: stored invoices written before this release keep "Moneypenny Credits" in their snapshot (src/invoice/engine.js:116 writes new snapshots only). Product billing pages read it through GET /v1/invoices/{id} (src/invoice/routes.js:43-47; src/api.js:163).
-- Still shown: "invoice" in API error answers (src/invoice/routes.js:45, 71).
-- contract/v1/examples.json:16 keeps the symbol "MC".
-- Docs still describing the old wording are listed in the PR body (known limits).
-- test/payer-wording.test.js:12 scans receipts (USD and INR; the product housie only), e-mails, balance, quote, health, conversion errors and the key-only invoice 404. It does not cover TDS, MPC or "invoice".
+- Receipt e-mails already sent keep the word "Invoice" in payers' mailboxes. Nothing here resends them.
+- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, :124, :133). Credit labels read "Credits" (src/invoice/render.js:109, :161, :176). Transaction IDs still start with MPC- (src/invoice/engine.js:158; printed at src/invoice/render.js:112).
+- US$ convert line: formatted from the recorded gross (calculate(), src/convert.js:20; fmtUsdMinor, src/settings.js). At 3 credits per US$1 and 2,000 credits it shows US$666.66, the figure the request records. Before this change it could show US$666.67 (test/convert-widget.test.js).
+- Rupee convert line: shown only when a daily rate row exists (fx_state is not 'none', src/wallet.js:77). With no row the figure would use the hand-typed stand-in rate (src/settings.js:15), so no line is shown (test/convert-widget.test.js).
+- Rate: the rupee figure uses the day's table value, raw and without margin (src/settings.js:86-92), read at each call. The conversion request recomputes it. The table value may be up to fx_max_age_hours old (src/settings.js:19, default 24).
+- "Before deductions": TDS is deducted from the gross (src/convert.js:21). No fees are modelled. The answer says "Recorded only. No payout is made by this system." (src/convert.js:68).
+- Conversion messages: "Conversion is not available yet." (src/convert.js:28; base src/convert.js:25 said "Conversion needs its tax setting first.") and "Nothing would be left to pay out." (src/convert.js:48).
+- Successful conversion answers return tds_minor and gst_minor (src/convert.js:68); gst_minor is always 0 (src/convert.js:22). Not covered by the scan.
+- product_binding_enforced: the schema doc (src/settings.js:53) and RULES.md:54 now say that invoice reads (GET /v1/invoices, GET /v1/invoices/{id}) check the key's product whatever the setting (src/invoice/routes.js:15-24, :46). RULES.md row regenerated (scripts/gen-rules.js; test/rules-doc.test.js).
+- Still shown: the e-mail link host moneypenny.corporatetambola.com (src/api.js:144 default; the link is printed at src/invoice/render.js:220). The scan removes that host only (test/payer-wording.test.js:52-54).
+- Still shown: stored invoices written before this release keep "Moneypenny Credits" in their snapshot (src/invoice/engine.js:116 writes new snapshots only). Product billing pages read it through GET /v1/invoices/{id} (src/api.js:163; src/invoice/routes.js:43-47).
+- Still shown: the word "invoice" in API answers (src/invoice/routes.js:24, :45, :71; src/gate.js:119). It is not in the scan's word list.
+- Still shown: contract descriptions say "Moneypenny" (contract/v1/openapi.json:969, :2095). contract/v1/examples.json:16 keeps the symbol "MC" (the default is "coin", src/settings.js:12).
+- Still shown: other docs with the old product word. Counts per file are in the PR body (Known limits). They were not reviewed line by line.
+- Test scope: test/payer-wording.test.js:12 forbids money penny, gst, tax and "tax invoice". It does not cover TDS, MPC or "invoice". test/invoice.test.js:281-287 checks each product row for GST, address words, place names, "free", tick boxes and receipt wording. The scanned receipts are the housie product only (one USD and one INR order).
 - scripts/scan-words.js checks seven words (scripts/scan-words.js:6). It is not wording evidence.
 
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)

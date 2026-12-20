@@ -1,6 +1,6 @@
 # Invoice API: what each product (and IT Services) calls and receives
 
-Binding spec: `docs/INVOICE-SPEC.md`. Invoices are made in **one place only: Moneypenny Credits**. A product never makes, numbers or mails an invoice. It tells Moneypenny a few plain facts, then receives and shows the finished invoice.
+Binding spec: `docs/INVOICE-SPEC.md`. Invoices are made in **one place only: Credits**. A product never makes, numbers or mails an invoice. It tells Moneypenny a few plain facts, then receives and shows the finished invoice.
 
 All calls are signed exactly like every other Moneypenny call (`x-mnp-key`, `x-mnp-timestamp`, `x-mnp-nonce`, `x-mnp-signature`, and an `Idempotency-Key` on POST). Money is whole minor units (paise / cents). `product` is one of: `housie`, `bingo`, `hoa`, `rwa`, `projects`, `startup`, `dpdp` (aliases `tambola`, `luckydraw`, `projexa`, `veridian`, ... are accepted; the table is `src/invoice/products.js`).
 

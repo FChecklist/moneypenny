@@ -50,7 +50,7 @@ export const SCHEMA = {
   gst_rate_bps: { type: 'intnull', def: null, min: 0, max: 10000, doc: 'GST rate on conversions in basis points. Recorded on entries; unset = none.' },
   tds_rate_bps: { type: 'intnull', def: null, min: 0, max: 10000, doc: 'TDS rate in basis points. Must be set (by the CA) before conversion can be used.' },
   refund_money_enabled: { type: 'bool', def: 0, doc: 'Allow refunds of the money paid for unspent bought credits.' },
-  product_binding_enforced: { type: 'bool', def: 0, doc: 'PAY-FIX-1: when on, a key bound to one product is refused (403) for another product, but only when the request names that product (body or query) or a game_pay order_ref. Requests that name only an order_id, hold, token or payment id are not checked. Off by default; the owner lists bindings first (GET /v1/admin/key_bindings).' },
+  product_binding_enforced: { type: 'bool', def: 0, doc: 'PAY-FIX-1: when on, a key bound to one product is refused (403) for another product, but only when the request names that product (body or query) or a game_pay order_ref. Requests that name only an order_id, hold, token or payment id are not checked. Invoice reads (GET /v1/invoices, GET /v1/invoices/{id}) check the key product whatever this setting says (src/invoice/routes.js:15-24, :46). Off by default; the owner lists bindings first (GET /v1/admin/key_bindings).' },
   blocked_email_domains: { type: 'domains', def: ['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'yopmail.com', 'trashmail.com'], doc: 'Throw-away e-mail domains that earn nothing.' },
   account_events_per_day: { type: 'int', def: 20, min: 1, max: 100000, doc: 'Earning events counted per person per 24 hours.' },
   new_accounts_per_hour: { type: 'int', def: 100, min: 1, max: 1000000, doc: 'New people created by earning events per hour.' },
@@ -227,6 +227,10 @@ export function packPrice(s, credits) {
 }
 export function fmtUsd(s, credits) {
   return (credits / s.credits_per_usd).toFixed(2);
+}
+/** US$ text from whole cents, with no extra rounding. Used by the convert line so it shows exactly the gross a request records (floored in calculate()). */
+export function fmtUsdMinor(cents) {
+  return (Math.round(cents) / 100).toFixed(2);
 }
 export const fmtCredits = (n) => Number(n).toLocaleString('en-US');
 /** Rupees for a person to read: the rupee sign and Indian grouping (2,39,900), paise only when there are some. Own grouping, no locale data needed. */

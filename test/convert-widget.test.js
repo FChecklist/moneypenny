@@ -5,6 +5,7 @@ import { setup, bal, event, DAY } from './helpers.js';
 import { renderBalance } from '../packages/widget/index.js';
 import { scan } from '../scripts/scan-words.js';
 import { verifyBalances } from '../src/ledger.js';
+import { overrideRate } from '../src/fx.js';
 
 const earn = (api, email = 'a@x.com') => event(api, email, 'referral_sale_paid', { payer_email: 'b@y.com', cash_minor: 20000, currency: 'USD' }); // 2000 credits
 const conv = (api, credits) => api.post('/v1/convert_request', { email: 'a@x.com', credits });
@@ -39,6 +40,8 @@ test('hold, minimum and amount rules; request only records, never pays', async (
   assert.equal((await bal(s.api, 'a@x.com')).can_convert, 0);
   assert.equal((await conv(s.api, 2000)).body.error.code, 'more_than_convertible');
   s.clock.t += 7 * DAY;
+  // a daily rate row is needed for the rupee line (no row = no INR line, see the next test); ₹70 per US$ is the table value
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate');
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
   // default payout currency is INR: the line gives the rupee amount at the current rate, not the US$ face value
@@ -121,6 +124,30 @@ test('no secrets or keys committed: no long hex/base64 strings in source', async
   };
   walk('.');
   assert.deepEqual(bad, []);
+});
+
+test('no rupee convert line without a daily rate row: the stand-in rate is never quoted as current', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14 });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000); // the credits are still convertible; only the rupee line is left out
+  assert.equal(b.display.convert_line, null);
+});
+
+test('the US$ convert line equals the recorded gross when credits_per_usd is 3 (floored, as the request records it)', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { credits_per_usd: 3, conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  // cash of 666,667 cents (US$6,666.67) is 20,000 credits at 3 per US$1 (src/wallet.js:258-259 floors it); the 10% commission on that is 2,000 credits
+  await event(s.api, 'a@x.com', 'referral_sale_paid', { payer_email: 'b@y.com', cash_minor: 666667, currency: 'USD' });
+  s.clock.t += 30 * DAY;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000);
+  // 2000 / 3 = 666.666... US$; calculate() floors to 66666 cents = US$666.66, and the line must show the same figure
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$666.66, before deductions');
+  const ok = await conv(s.api, 2000);
+  assert.equal(ok.body.gross_minor, 66666);
 });
 
 test('the convert line gives the US$ amount when the payout is in USD, before deductions', async () => {

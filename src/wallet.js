@@ -1,7 +1,7 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: balance display; the convert line states the payout currency and says the amount is before deductions.
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: balance display; the convert line gives the gross amount in the conversion currency, before deductions, and shows the rupee line only when a daily rate exists.
 // Lots, balance, expiry, and the ways credit comes in (purchase, rule event, hand-given bonus).
 import { ApiError, DAY, newId, int, ref, str, isUniqueError, canonEmail, normEmail } from './util.js';
-import { getSettings, creditsFromMinor, fmtUsd, fmtCredits, creditsText, fmtInr, COIN_SVG } from './settings.js';
+import { getSettings, creditsFromMinor, fmtUsd, fmtUsdMinor, fmtCredits, creditsText, fmtInr, COIN_SVG } from './settings.js';
 import { calculate } from './convert.js';
 import { ensureAccount, findAccount, addPaid, emailOrThrow } from './accounts.js';
 import { post } from './ledger.js';
@@ -70,8 +70,13 @@ export async function getBalance(ctx, email, { details = false } = {}) {
     const net = convertible && acc.status !== 'frozen' && convert >= s.conversion_min_credits ? calculate(s, convert).net_minor : 0;
     r = { balance, can_convert: net > 0 ? convert : 0, settling, next_expiry: next };
   }
-  // The convert line shows the payout amount in the payout currency (conversion_currency), before TDS. US$ is shown only when that currency is USD.
+  // The convert line gives the gross amount in the payout currency (conversion_currency), before TDS, the same number a request records (gross_minor).
+  // US$ is formatted from gross_minor (whole cents), so it can never differ from the recorded gross. US$ is shown only when that currency is USD.
+  // The rupee line needs a daily rate row (fx_state is not 'none'). With no row the figure would rest on the hand-typed stand-in rate, so no line is shown.
   const conv = r.can_convert > 0 ? calculate(s, r.can_convert) : null;
+  const convLine = conv && (conv.currency === 'USD' || s.fx_state !== 'none')
+    ? `${s.wording_convert_line.replace('{amount}', conv.currency === 'USD' ? `${fmtCredits(r.can_convert)} ${s.currency_name} = US$${fmtUsdMinor(conv.gross_minor)}` : `${fmtCredits(r.can_convert)} ${s.currency_name} = ${fmtInr(conv.gross_minor)} at the current rate`)}, before deductions`
+    : null;
   const out = {
     ...r,
     by_currency: byCurrency,

@@ -1,4 +1,4 @@
-# Invoice specification — ALL products, ONE engine in Moneypenny Credits (owner, 4 Dec 2026)
+# Invoice specification — ALL products, ONE engine in Credits (owner, 4 Dec 2026)
 
 Read this before building or changing any invoice, receipt or payment e-mail in any product.
 Approved look: `invoice-design/Corporate-Tambola-Invoice-APPROVED.html` (sample figures only).
@@ -11,13 +11,13 @@ Owner orders, 4 Dec 2026 (quoted):
 - "keep indian and foreign currency invoices differentiated for accounting and tax purposes"
 - "store and apply specs of invoice for all products: hoa, rwa, bingo, housie, projects, startup, dpdp — rather than making seperate code for all, make invoice in moneypenny credits that flows to respective product — so after payment is done the invoice flows from moneypenny credits to respective console / product / user — and emailed to respective user via that product email"
 
-## 0. The one rule: one invoice engine, in Moneypenny Credits
-- **Invoices are made in ONE place only: Moneypenny Credits** (repo FChecklist/moneypenny, branch master). One template, one numbering, one invoice table, one mail-out step.
+## 0. The one rule: one invoice engine, in Credits
+- **Invoices are made in ONE place only: Credits** (repo FChecklist/moneypenny, branch master). One template, one numbering, one invoice table, one mail-out step.
 - **No product writes its own invoice code.** Housie, Bingo, HOA, RWA, PROJEXA, Rajat Sir and DPDP only *receive* the finished invoice by API and show it. A product that has its own invoice/receipt maker today is to be switched to this engine, not extended.
 - Products differ only by **one row in the product table** (section 2). Adding a product = adding a row, no new code.
 
 ## 1. Flow (after payment)
-1. User pays in the product / console → Moneypenny Credits order → IT Services by Rajat Agarwal → Razorpay (unchanged money chain; games and products never call Razorpay themselves).
+1. User pays in the product / console → Credits order → IT Services by Rajat Agarwal → Razorpay (unchanged money chain; games and products never call Razorpay themselves).
 2. IT Services verifies the Razorpay signature and tells Moneypenny the payment is verified (existing settle call). No invoice for a started, failed or unverified payment.
 3. **Moneypenny makes the invoice** once per payment (idempotent): picks the series (Indian / foreign), the next number, fills the template from the product-table row, stores it for ever.
 4. **Moneypenny sends it on:**
@@ -52,10 +52,10 @@ Each row also holds: logo file, tagline, default currency hint. Codes come from 
 - Type is fixed by the **payment currency only**: INR → Indian series; any other (e.g. USD for Bingo USA, HOA USA) → foreign series.
 - Foreign invoices show amounts in that currency with its symbol, plus an **INR equivalent** and the exchange rate used (named source and date). If the rate is not available, store empty and flag it — never invent one.
 - The invoice details box says "Invoice type: Indian (INR)" or "Foreign currency". Reports and exports list the two series separately, never mixed.
-- **Tax lines:** none until the owner decides GST (domestic GST; export of services / LUT for foreign). Then the title becomes "Tax Invoice" and lines are added to both series.
+- **Tax lines:** none. The owner is not GST-registered (src/invoice/render.js:6, an owner statement, not checked in code). A GST line needs a new owner decision first; the title would then change to "Tax Invoice" (not in the receipt today).
 
 ## 5. Layout (same for every product)
-Header (brand logo + name, INVOICE, PAID IN FULL) → Invoice details → Billed to (name, e-mail, account ID; no postal address) → Item box (per product table) → Payment received (paid on, made through Razorpay, payee IT Services by Rajat Agarwal, Razorpay transaction no., date, time IST, amount) → What was sold (qty, unit price, amount, Sub-total, Discount, Total, Amount paid, Balance due) → Credit statement in Moneypenny Credits (opening, purchased, applied to item with its MPC transaction ID, closing, rate line) → "In short" sentence → Footer ("<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL", website, brand mailbox, India, १३९, "This invoice is issued after payment is received and is made by computer.").
+Header (brand logo + name, RECEIPT, PAID IN FULL; src/invoice/render.js:133) → Invoice details → Billed to (name, e-mail, account ID; no postal address) → Item box (per product table) → Payment received (paid on, made through Razorpay, payee IT Services by Rajat Agarwal, Razorpay transaction no., date, time IST, amount) → What was sold (qty, unit price, amount, Sub-total, Discount, Total, Amount paid, Balance due) → Credit statement in Moneypenny Credits (opening, purchased, applied to item with its MPC transaction ID, closing, rate line) → "In short" sentence → Footer ("<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL", website, brand mailbox, India, १३९, "This invoice is issued after payment is received and is made by computer.").
 
 ## 6. Wording and money rules
 - Standard accounting words: Invoice no., Invoice date, Billed to, Description, Qty, Unit price, Amount, Sub-total, Discount, Total, Amount paid, Balance due, Opening balance, Closing balance, Credit note.

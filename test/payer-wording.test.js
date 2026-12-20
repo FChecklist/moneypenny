@@ -86,7 +86,7 @@ test('conversion error answers contain no forbidden word (the two messages that 
   assert.ok(!FORBIDDEN.test(JSON.stringify(nothingLeft.body)), 'below_minimum: forbidden word found');
 });
 
-test('the key-only invoice route 404 answer (not payer output) contains no forbidden word', async () => {
+test('the invoice route 404 answer for an unknown id, asked with the admin key (not payer output), contains no forbidden word', async () => {
   const s = await setup();
   const missing = await s.admin.get('/v1/invoices/inv_00000000000000000000000000000000');
   assert.equal(missing.status, 404);
