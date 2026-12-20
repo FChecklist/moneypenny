@@ -15,7 +15,7 @@
 //            the e-mail is held and logged, and it is NEVER sent from another brand's address.
 // itemLabel  title of the item box ("Game", "Association", ...); fields = [printed label, key in the item object]
 // usage      how the credits statement says what they are for ("games" -> "bought for use on Corporate Tambola games")
-// next_use   how the credits line says what is left is for ("Credits left stay in your Moneypenny account for <next_use>.")
+// next_use   how the credits line says what is left is for ("Credits left stay in your account for <next_use>.")
 // thanks     the last line of the footer
 // currencyHint  the usual payment currency (a hint for the product's price page; the invoice type follows the real payment)
 const TAM_ITEM = { itemLabel: 'Game', fields: [['Game name', 'name'], ['Game ID', 'id'], ['Product', 'product'], ['Game date', 'date']] };

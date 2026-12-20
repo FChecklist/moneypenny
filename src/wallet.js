@@ -7,7 +7,7 @@ import { ensureAccount, findAccount, addPaid, emailOrThrow } from './accounts.js
 import { post } from './ledger.js';
 import { emit } from './outbox.js';
 import { audit } from './audit.js';
-import { issueInvoice, cleanMeta, mergeMeta } from './invoice/engine.js';
+import { issueInvoice, cleanMeta, mergeMeta, fmtDate } from './invoice/engine.js';
 
 // Event names that look like plain browsing never earn credit (rule creation checks the same test).
 const VISIT_TOKEN = /^(visit|view|login|logout|click|brows|scroll|impress|pageload|pageview|heartbeat|session|ping|load|pv)/;
@@ -72,10 +72,10 @@ export async function getBalance(ctx, email, { details = false } = {}) {
   }
   // The convert line gives the gross amount in the payout currency (conversion_currency), before TDS: the figure calculate() gives for the rate in force at this call (gross_minor).
   // US$ is formatted from gross_minor (whole cents), so it can never differ from the recorded gross. US$ is shown only when that currency is USD.
-  // The rupee line is shown only while the daily rate is FRESH (fx_state 'fresh': inside its UTC day). A fallback row (older, still within fx_max_age_hours) and a stub-source row (sample numbers) hide it: the words 'at the current rate' would be untrue. No row (fx_state 'none') hides it too.
+  // The rupee line is shown only while the daily rate is FRESH (fx_state 'fresh': inside its UTC day). A fallback row (older, still within fx_max_age_hours) and a stub-source row (sample numbers) hide it: the figure would carry a date that is not today's rate. No row (fx_state 'none') hides it too.
   const conv = r.can_convert > 0 ? calculate(s, r.can_convert) : null;
   const convLine = conv && (conv.currency === 'USD' || (s.fx_state === 'fresh' && s.fx_source !== 'stub'))
-    ? `${s.wording_convert_line.replace('{amount}', conv.currency === 'USD' ? `${fmtCredits(r.can_convert)} ${s.currency_name} = US$${fmtUsdMinor(conv.gross_minor)}` : `${fmtCredits(r.can_convert)} ${s.currency_name} = ${fmtInr(conv.gross_minor)} at the current rate`)}, before deductions`
+    ? `${s.wording_convert_line.replace('{amount}', conv.currency === 'USD' ? `${fmtCredits(r.can_convert)} ${s.currency_name} = US$${fmtUsdMinor(conv.gross_minor)}` : `${fmtCredits(r.can_convert)} ${s.currency_name} = ${fmtInr(conv.gross_minor)} at the rate of ${fmtDate(s.fx_as_of)}`)}, before deductions`
     : null;
   const out = {
     ...r,

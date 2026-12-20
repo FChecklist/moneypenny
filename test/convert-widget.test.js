@@ -44,8 +44,8 @@ test('hold, minimum and amount rules; request only records, never pays', async (
   await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate');
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
-  // default payout currency is INR: the line gives the rupee amount at the current rate, not the US$ face value
-  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = ₹1,400 at the current rate, before deductions');
+  // default payout currency is INR: the line gives the rupee amount at the rate of the day, not the US$ face value
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = ₹1,400 at the rate of 02 Dec 2026, before deductions'); // the override is at T0 + 15 days (clock T0 = 2026-11-17 09:00 UTC, test/helpers.js:12)
   assert.equal((await conv(s.api, 1000)).body.error.code, 'below_minimum'); // min 1500
   assert.equal((await conv(s.api, 2500)).body.error.code, 'more_than_convertible');
   const ok = await conv(s.api, 1600);
@@ -142,8 +142,10 @@ test('the rupee line is hidden once the daily rate is only a fallback (past its 
   await earn(s.api);
   s.clock.t += 30 * DAY;
   await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate'); // fresh until the end of this UTC day
-  assert.match((await bal(s.api, 'a@x.com')).display.convert_line, /₹1,400 at the current rate/);
-  s.clock.t += 16 * HOUR; // the day has ended; the row is 16 hours old, inside fx_max_age_hours (24): a fallback
+  assert.match((await bal(s.api, 'a@x.com')).display.convert_line, /₹1,400 at the rate of 17 Dec 2026/);
+  // The clock starts at T0 = 2026-11-17 09:00 UTC (test/helpers.js:12), so +30 days is 17 Dec 09:00 UTC and the row is valid to 18 Dec 00:00 UTC.
+  // +16 hours then crosses UTC midnight (the row is no longer fresh) while the row is only 16 hours old, inside fx_max_age_hours (24): a fallback.
+  s.clock.t += 16 * HOUR;
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000); // still convertible, as before
   assert.equal(b.display.convert_line, null);
@@ -169,6 +171,8 @@ test('the rupee line is hidden when the daily rate row came from the stub source
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
   assert.equal(b.display.convert_line, null);
+  // a request is refused too, so the stub rate is never recorded as a conversion (convert.js: rate_source_not_configured)
+  assert.equal((await conv(s.api, 2000)).body.error.code, 'rate_source_not_configured');
 });
 
 test('the US$ convert line equals the recorded gross when credits_per_usd is 3 (floored, as the request records it)', async () => {

@@ -91,5 +91,5 @@ More known design gaps (audit 7): credits returned from a cancelled order now la
 ## Manual proof runs (test workflow)
 `.github/workflows/test.yml` runs on push and pull request. It also runs by hand (workflow_dispatch) with three inputs:
 - `base_sha`: a full 40-character commit SHA. Used only with `base_proof`.
-- `base_proof` (true or false): checks out `base_sha`, copies in test/payer-wording.test.js, and requires that test to fail there with "forbidden word found" (tools/base-proof.sh).
+- `base_proof` (true or false): checks out `base_sha`, copies in test/payer-wording.test.js, and requires the test file to fail there with the forbidden-word marker in its output. One of its three tests fails with "forbidden word found"; another fails earlier, on a not-available-yet assertion (test/payer-wording.test.js:78). tools/base-proof.sh checks only that the marker appears.
 - `mutation` (none, A, B or C): puts one banned thing back into the code and requires the test to catch it (tools/mutation-check.sh, tools/mutate.mjs). A is the receipt title, B a GSTIN line in the e-mail text, C the default currency name.

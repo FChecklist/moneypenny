@@ -8,7 +8,7 @@ import { renderBalance } from '../packages/widget/index.js';
 
 // The words a payer must never see in the scanned outputs, matched without regard to case.
 // "gst" also catches GSTIN; "\btax\b" is the bare word; "tax invoice" is the phrase.
-// NOT covered by this regex: TDS, MPC, "invoice" (see the PR's known limits).
+// NOT covered by this regex: TDS, MPC, "invoice" (see the 0.5.8 entry in CHANGELOG.md, "Still shown").
 const FORBIDDEN = /money ?penny|gst|\btax\b|tax ?invoice/i;
 
 // One paid order through the same calls the invoice tests use: buy, then the IT Services payment confirm.
