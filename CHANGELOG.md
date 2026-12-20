@@ -1,12 +1,14 @@
 # Changelog
 
 ## 0.5.8 - 2026-12-20 (payer wording; NOT deployed)
-Plain words: a payer sees "Credits" and a "Receipt". The product word, "Invoice" and any GST line are gone from payer output.
+Plain words: the receipt page and e-mails say "Credits" and "Receipt". Some items still show a forbidden word or the old wording, listed below. Nothing here is deployed.
 - Defaults: currency name `Credits`, unit `credits`, product name `Corporate Credits` (src/settings.js:9-11). A tenant keeps its stored values; the owner changes them with PUT /v1/admin/settings (src/api.js:85).
 - Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). The number format ITS/<series>/<fy>/<seq> is unchanged (src/invoice/engine.js:40-44).
-- No tax or GST wording on payer output (src/invoice/render.js:6).
-- test/payer-wording.test.js scans the receipt page, e-mails, balance, quote and health for money penny, gstin, gst and tax invoice. The public view-link host (src/api.js:144) is removed before the scan and nothing else.
-- CI on c18e0db (code commit): `npm test` 492 tests, 492 pass, 0 fail (run 50617267216); `MNP_DB=do npm test` 492 pass (same run); `npm run scan` clean. Base proof on 27eeccd: the new test fails (run 50617847411). Mutations A, B and C are each caught (runs 50617869720, 50617874930, 50617902914).
+- Still shown: the receipt e-mail's view link has the public host moneypenny.corporatetambola.com (src/api.js:144 default, src/invoice/render.js:220). The host is live wiring; renaming it is an owner decision. The scan in test/payer-wording.test.js removes that one host and nothing else.
+- Still in the data: stored invoices keep "Moneypenny Credits" in their JSON snapshot (src/invoice/engine.js:116 writes new snapshots only). Their rendered receipt uses the new template.
+- Conversion errors no longer say "tax" (src/convert.js:27, 47). The scan covers the receipt page, e-mails, balance, quote, health, conversion errors and the invoice 404 answer.
+- Not scanned: the GST fields gst_minor in conversion answers (src/convert.js:22, 52). Stored invoice text still says "invoice" in API error answers (src/invoice/routes.js:45, 71); those answers go to products and admins.
+- scripts/scan-words.js checks five words only (scripts/scan-words.js:6). It is not wording evidence.
 
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)
 Plain words: the cron honours the off-switch and each tenant's kill switch, sends only the game notice, counts a notice as delivered only on an explicit ack (HTTP 200 with ok:true), never repeats a delivery to an endpoint that acked it, and a failing notice can no longer hold back a newer one. It also runs the daily exchange-rate refresh on its own 6-hourly cron string, with the rate provider called outside the database transaction (as the 12 Dec 2026 deploy did). The product check is OFF until the owner switches it on. The version is 0.5.7 because 0.5.6 is recorded as already deployed.

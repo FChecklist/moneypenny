@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: conversion error answers avoid the word tax (TDS wording).
 // Conversion engine skeleton. Commission credits -> an instruction for real money.
 // Everything here CALCULATES and RECORDS. Real money moves only behind a payment rail (rail.js),
 // and only a person can record that it was paid. Off by default.
@@ -24,7 +25,7 @@ export function calculate(s, credits) {
 
 function needOn(s) {
   if (!s.conversion_enabled) throw new ApiError(403, 'conversion_off', 'Conversion is not switched on.');
-  if (s.tds_rate_bps == null) throw new ApiError(409, 'conversion_not_configured', 'Conversion needs its tax setting first.');
+  if (s.tds_rate_bps == null) throw new ApiError(409, 'conversion_not_configured', 'Conversion needs its TDS rate set first.');
 }
 
 export async function convertRequest(ctx, b) {
@@ -44,7 +45,7 @@ export async function convertRequest(ctx, b) {
   const avail = lots.reduce((a, l) => a + l.remaining, 0);
   if (credits > avail) throw new ApiError(422, 'more_than_convertible', `Only ${avail} credits can be converted now.`, { can_convert: avail });
   const calc = calculate(s, credits);
-  if (calc.net_minor <= 0) throw new ApiError(422, 'below_minimum', 'Nothing would be left after tax.');
+  if (calc.net_minor <= 0) throw new ApiError(422, 'below_minimum', 'Nothing would be left after the TDS deduction.');
   const id = newId('cnv');
   const status = s.conversion_approval_required ? 'requested' : 'approved';
   await ctx.db.run(
