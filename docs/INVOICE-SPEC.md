@@ -1,5 +1,7 @@
 # Invoice specification — ALL products, ONE engine in Credits (owner, 4 Dec 2026)
 
+> Renamed in 0.5.8, not an owner decision of 4 Dec 2026: the currency name in this spec is now "Credits" and the layout below is the 0.5.8 receipt. The owner quotes in section 0 keep their old words.
+
 Read this before building or changing any invoice, receipt or payment e-mail in any product.
 Approved look: `invoice-design/Corporate-Tambola-Invoice-APPROVED.html` (sample figures only).
 
@@ -45,20 +47,20 @@ Each row also holds: logo file, tagline, default currency hint. Codes come from 
   - Indian (INR): `ITS/IN/2026-27/000001`
   - Foreign currency: `ITS/EX/2026-27/000001`
 - **Credit note:** `ITS/CN-IN/2026-27/000001`, `ITS/CN-EX/2026-27/000001`.
-- **Moneypenny credit transaction ID** (one per game / item, unique for ever, never reused): `MPC-<CODE>-<YYYYMMDD>-<NNNNNN>`, e.g. `MPC-TAM-20261204-000042`. Stored with product, game/item ID, account, credits, rate and value; shown on the invoice credit statement, in the product billing page and in the ledger.
+- **Credit transaction ID** (printed as "Credit transaction ID", src/invoice/render.js:112; the code prefix stays `MPC-`, src/invoice/engine.js:158). One per game / item, unique for ever, never reused: `MPC-<CODE>-<YYYYMMDD>-<NNNNNN>`, e.g. `MPC-TAM-20261204-000042`. Stored with product, game/item ID, account, credits, rate and value; shown on the invoice credit statement, in the product billing page and in the ledger.
 - **Order ref.** = Moneypenny order id. **Razorpay transaction no.** = Razorpay payment id (`pay_...`).
 
 ## 4. Indian and foreign currency invoices (kept apart for accounting and tax)
 - Type is fixed by the **payment currency only**: INR → Indian series; any other (e.g. USD for Bingo USA, HOA USA) → foreign series.
 - Foreign invoices show amounts in that currency with its symbol, plus an **INR equivalent** and the exchange rate used (named source and date). If the rate is not available, store empty and flag it — never invent one.
-- The invoice details box says "Invoice type: Indian (INR)" or "Foreign currency". Reports and exports list the two series separately, never mixed.
+- The receipt details box says "Receipt type: Indian (INR)" or "Foreign currency" (src/invoice/render.js:105; test/invoice.test.js:140-141). Reports and exports list the two series separately, never mixed.
 - **Tax lines:** none. The owner is not GST-registered (src/invoice/render.js:6, an owner statement, not checked in code). A GST line needs a new owner decision first; the title would then change to "Tax Invoice" (not in the receipt today).
 
 ## 5. Layout (same for every product)
-Header (brand logo + name, RECEIPT, PAID IN FULL; src/invoice/render.js:133) → Invoice details → Billed to (name, e-mail, account ID; no postal address) → Item box (per product table) → Payment received (paid on, made through Razorpay, payee IT Services by Rajat Agarwal, Razorpay transaction no., date, time IST, amount) → What was sold (qty, unit price, amount, Sub-total, Discount, Total, Amount paid, Balance due) → Credit statement in Moneypenny Credits (opening, purchased, applied to item with its MPC transaction ID, closing, rate line) → "In short" sentence → Footer ("<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL", website, brand mailbox, India, १३९, "This invoice is issued after payment is received and is made by computer.").
+Header (brand logo + name, RECEIPT, PAID IN FULL; src/invoice/render.js:133) → Receipt details (render.js:137) → Billed to (name, e-mail, account ID; no postal address) → Item box (per product table) → Payment received (paid on, made through Razorpay, payee IT Services by Rajat Agarwal, Razorpay transaction no., date, time IST, amount) → What was sold (qty, unit price, amount, Sub-total, Discount, Total, Amount paid, Balance due) → Credit statement · Credits (src/invoice/render.js:176; opening, purchased, applied to item with its credit transaction ID (render.js:112), closing, rate line) → "In short" sentence → Footer ("<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL", website, brand mailbox, India, १३९, "This receipt is issued after payment is received and is made by computer (render.js:191).").
 
 ## 6. Wording and money rules
-- Standard accounting words: Invoice no., Invoice date, Billed to, Description, Qty, Unit price, Amount, Sub-total, Discount, Total, Amount paid, Balance due, Opening balance, Closing balance, Credit note.
+- Standard accounting words: Receipt no., Receipt date (src/invoice/render.js:105; test/invoice.test.js:287), Billed to, Description, Qty, Unit price, Amount, Sub-total, Discount, Total, Amount paid, Balance due, Opening balance, Closing balance, Credit note.
 - No postal address anywhere (India only). No "free". No tick boxes. ₹ for INR. Kind, plain words.
 - Money in minor units (paise/cents) as integers. Check: purchased − applied = closing, in credits and value.
 - Never change price-table numbers, refund wording or seller identity.

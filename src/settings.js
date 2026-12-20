@@ -1,4 +1,4 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: payer receipt wording (credits, Receipt, no tax or GST wording).
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: tenant defaults and money text helpers (US$ from whole cents, rupees, credits).
 // Every rule is a per-tenant setting stored in the database. DEFAULTS below is only
 // the starting template copied to a new tenant; the engine reads the database.
 import { ApiError } from './util.js';

@@ -4,7 +4,7 @@ Nothing here is final. Every default is a setting and can change without code.
 
 | # | Decision | Default used in Phase 0 | Where to change |
 |---|---|---|---|
-| 1 | Name and code | No public name is shown: `product_name` is stored, but no payer output reads it (default Corporate Credits, src/settings.js:9). Code MNP. No trademark check done. Home `Moneypenny.corporatetambola.com` is not set up. Whether IT Services gets code KSH or MNP is open. | `product_name` |
+| 1 | Name and code | No product name is shown, except the receipt link host `moneypenny.corporatetambola.com` (src/api.js:144; src/invoice/render.js:220): `product_name` is stored, but no payer output reads it (default Corporate Credits, src/settings.js:9). Code MNP. No trademark check done. Home `Moneypenny.corporatetambola.com` is not set up. Whether IT Services gets code KSH or MNP is open. | `product_name` |
 | 2 | Public repo | Not created. Code is written to be public: no secrets, rules in the database, all-rights-reserved LICENSE. | owner |
 | 3 | Real price plus credit balance (no "was/now" price) | Yes: the API only ever deals in the real order amount and the credit applied. | product copy |
 | 4a | Welcome bonus | **Once only** per person | rule `mode: once` |
@@ -37,6 +37,7 @@ Open risks that need a person, not code: the CA questions in section 7 of the as
 - Bonus unlocks once a person has real paid value of US$1 (100 credits) on record, net of refunds and chargebacks. (`bonus_unlock_min_credits`)
 - Conversion calculates in INR by default, needs a person's approval, and TDS is rounded up.
 
+- To record (0.5.8): the owner is not GST-registered. src/invoice/render.js:6 states it and no code checks it. The owner should confirm it here; the spec (docs/INVOICE-SPEC.md:55) cites the same line.
 - Open for 0.5.8 (payer wording, not deployed): the INR convert line shows a rupee amount for a tenant with conversion on and TDS set. Owner and counsel must approve that line (the terms setting calls credits "an artificial in-product currency", src/settings.js:13). The Receipt relabel also needs the owner or CA to approve the document type (numbering and stored kind are unchanged: src/invoice/engine.js:40-44, migrations/0006_invoices.sql:27).
 - FX: no approval gate on rate jumps (owner ruling holds). Only a technical sanity check: the rupee rate must be ₹10 to ₹500 per US$ and within 50% of the last good rate, otherwise the feed is treated as bad, the last good rate is kept and an alert is raised. A person can fix a bad day with `node scripts/fx.js override <code> <rate> "reason"` (for the rupee: code "INR", rate 70.5) (history is kept).
 

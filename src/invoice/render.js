@@ -34,7 +34,7 @@ const currencyText = (v) => `${v.payment.currency} (${SYMBOL[v.payment.currency]
 /** The exchange-rate sentence of a foreign invoice. Never invented: no rate on record says so. */
 export function fxLine(v) {
   if (!v.fx) return null;
-  if (v.fx.flag || v.fx.inr_equiv_minor == null) return 'INR equivalent: not available. No exchange rate was on record when this receipt was made, so none is shown.';
+  if (v.fx.flag || v.fx.inr_equiv_minor == null) return 'INR equivalent: not available. No usable exchange rate was on record when this receipt was made, so none is shown.';
   return `INR equivalent ${money(v.fx.inr_equiv_minor, 'INR')} at 1 ${v.fx.currency} = ${rateText(v.fx.rate_x10000, 'INR')} (${v.fx.rate_source}, rate of ${fmtDate(v.fx.rate_date)}).`;
 }
 

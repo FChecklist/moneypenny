@@ -1,11 +1,11 @@
 // Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, bal, event, DAY } from './helpers.js';
+import { setup, bal, event, DAY, HOUR } from './helpers.js';
 import { renderBalance } from '../packages/widget/index.js';
 import { scan } from '../scripts/scan-words.js';
 import { verifyBalances } from '../src/ledger.js';
-import { overrideRate } from '../src/fx.js';
+import { overrideRate, utcDayStart } from '../src/fx.js';
 
 const earn = (api, email = 'a@x.com') => event(api, email, 'referral_sale_paid', { payer_email: 'b@y.com', cash_minor: 20000, currency: 'USD' }); // 2000 credits
 const conv = (api, credits) => api.post('/v1/convert_request', { email: 'a@x.com', credits });
@@ -133,6 +133,41 @@ test('no rupee convert line without a daily rate row: the stand-in rate is never
   s.clock.t += 30 * DAY;
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000); // the credits are still convertible; only the rupee line is left out
+  assert.equal(b.display.convert_line, null);
+});
+
+test('the rupee line is hidden once the daily rate is only a fallback (past its UTC day); the US$ line stays', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14 });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate'); // fresh until the end of this UTC day
+  assert.match((await bal(s.api, 'a@x.com')).display.convert_line, /₹1,400 at the current rate/);
+  s.clock.t += 16 * HOUR; // the day has ended; the row is 16 hours old, inside fx_max_age_hours (24): a fallback
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000); // still convertible, as before
+  assert.equal(b.display.convert_line, null);
+});
+
+test('the US$ convert line stays while the rate is only a fallback', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate');
+  s.clock.t += 16 * HOUR;
+  assert.equal((await bal(s.api, 'a@x.com')).display.convert_line, 'You can convert 2,000 Credits = US$20.00, before deductions');
+});
+
+test('the rupee line is hidden when the daily rate row came from the stub source', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14 });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  // a stub row is fresh (written today) but holds sample numbers: no rupee line (gate.js:115 also refuses stub INR orders)
+  await s.db.run("INSERT INTO fx_rate (currency, rate_x10000, source, fetched_at, valid_from, valid_to, margin_bps, status, note) VALUES ('INR', 700000, 'stub', ?, ?, ?, 0, 'active', 'test stub')", s.clock.t, s.clock.t, utcDayStart(s.clock.t) + DAY);
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000);
   assert.equal(b.display.convert_line, null);
 });
 

@@ -1,4 +1,4 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: payer receipt wording (credits, Receipt, no tax or GST wording).
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: invoice engine (numbering, snapshot, credit transaction IDs); new snapshots name the credits Credits.
 // The one invoice engine (docs/INVOICE-SPEC.md). Everything here is per payment and per applied item, never per product:
 // a product only differs by its row in products.js.
 //
