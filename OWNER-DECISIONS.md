@@ -4,7 +4,7 @@ Nothing here is final. Every default is a setting and can change without code.
 
 | # | Decision | Default used in Phase 0 | Where to change |
 |---|---|---|---|
-| 1 | Name and code | Public: **Corporate Moneypenny** (one setting). Code MNP. No trademark check done. Home `Moneypenny.corporatetambola.com` is not set up. Whether IT Services gets code KSH or MNP is open. | `product_name` |
+| 1 | Name and code | Public name: not set in code (`product_name` is stored but no payer output reads it; its default is now Corporate Credits). Code MNP. No trademark check done. Home `Moneypenny.corporatetambola.com` is not set up. Whether IT Services gets code KSH or MNP is open. | `product_name` |
 | 2 | Public repo | Not created. Code is written to be public: no secrets, rules in the database, all-rights-reserved LICENSE. | owner |
 | 3 | Real price plus credit balance (no "was/now" price) | Yes: the API only ever deals in the real order amount and the credit applied. | product copy |
 | 4a | Welcome bonus | **Once only** per person | rule `mode: once` |

@@ -1,17 +1,20 @@
 # Changelog
 
 ## 0.5.8 - 2026-12-20 (payer wording; NOT deployed)
-Plain words: the receipt page and e-mails say "Credits" and "Receipt". Items below still show old wording, a forbidden word, or a tax term.
-- Defaults: currency name `Credits`, unit `credits`, product name `Corporate Credits` (src/settings.js:9-11). The product name is read by no payer output (src/settings.js:9).
+Plain words: the receipt page and e-mails say "Credits" and "Receipt". Documents already issued also show as Receipts on deploy. That needs owner approval first (deploy gate below).
+- DEPLOY GATE (owner): every already-issued invoice shows as a Receipt on deploy. Receipt pages are rendered from the stored row on each request (src/invoice/routes.js:118-123). The stored row keeps kind 'invoice' and is not changed (migrations/0006_invoices.sql:2, :45).
+- Defaults: currency name `Credits`, unit `credits`, product name `Corporate Credits` (src/settings.js:9-11). No payer output reads the product name (src/settings.js:9).
 - Stored tenant rows are not rewritten. A tenant with a missing row gets the new default (src/settings.js:83-84).
-- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). Credit labels read "credits", not "MPC" (src/invoice/render.js:176, 182, 214-218).
-- Receipt pages are rendered from stored invoices on each request (src/invoice/routes.js:118-123), so existing receipts change wording on deploy.
+- Receipt title, "Receipt no." and "Receipt date" (src/invoice/render.js:105, 124, 133). Credit labels read "Credits", not "MPC" (src/invoice/render.js:161, 176, 214-218). Transaction IDs still start with MPC- (src/invoice/engine.js:158, shown at src/invoice/render.js:112).
+- Receipt copy hard-codes "Credits" and ignores currency_name (src/invoice/render.js:161).
+- Conversion messages: "Conversion is not available yet." (src/convert.js:28) and "Nothing would be left to pay out." (src/convert.js:48). The convert line now ends "(before deductions)" (src/wallet.js:87).
+- Successful conversion answers return tds_minor and gst_minor (src/convert.js:68). gst_minor is always 0 (src/convert.js:22). These answers are not in the scan.
+- product_binding_enforced: the doc now says when the check runs (src/settings.js:53). RULES.md regenerated (scripts/gen-rules.js). test/rules-doc.test.js checks the match.
 - Still shown: the receipt e-mail link host moneypenny.corporatetambola.com (src/api.js:144 default; src/invoice/render.js:220). The scan removes that host only.
-- Still shown: transaction IDs with prefix MPC-<CODE>- (src/invoice/engine.js:158) and "invoice" in API error answers (src/invoice/routes.js:45, 71).
-- Conversion: "Conversion needs its TDS rate set first." (src/convert.js:28). "Nothing would be left to pay out after deductions." (src/convert.js:48). Successful conversion answers also return tds_minor and gst_minor (src/convert.js:68 spreads calc, :23).
-- RULES.md settings table regenerated from the schema (scripts/gen-rules.js). test/rules-doc.test.js fails if it drifts.
-- Stored invoices written before this release keep "Moneypenny Credits" in their JSON snapshot (src/invoice/engine.js:116 writes new snapshots only).
-- test/payer-wording.test.js covers USD and INR receipts, e-mails, balance, quote, health, conversion errors and the invoice 404. It does not cover TDS, MPC or "invoice".
+- Still shown: stored invoices written before this release keep "Moneypenny Credits" in their snapshot (src/invoice/engine.js:116 writes new snapshots only). Product billing pages read that snapshot via GET /v1/invoices/{id} (src/invoice/routes.js:43-47, src/api.js:163).
+- Still shown: "invoice" in API error answers (src/invoice/routes.js:45, 71).
+- contract/v1/examples.json:16 keeps the symbol "MC".
+- test/payer-wording.test.js:12 scans USD and INR receipts, e-mails, balance, quote, health, conversion errors and the key-only invoice 404. It does not cover TDS, MPC or "invoice".
 - scripts/scan-words.js checks seven words (scripts/scan-words.js:6). It is not wording evidence.
 
 ## 0.5.7 - 2026-12-19 (PAY-FIX-1 rounds 2 to 7; NOT deployed)

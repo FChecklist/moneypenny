@@ -84,7 +84,7 @@ export async function getBalance(ctx, email, { details = false } = {}) {
       credits: r.balance,
       amount: fmtCredits(r.balance),
       usd: fmtUsd(s, r.balance),
-      convert_line: r.can_convert > 0 ? s.wording_convert_line.replace('{amount}', creditsText(s, r.can_convert)) : null,
+      convert_line: r.can_convert > 0 ? `${s.wording_convert_line.replace('{amount}', creditsText(s, r.can_convert))} (before deductions)` : null, // US$ is the gross amount; TDS comes off the payout
       settling_line: r.settling > 0 ? s.wording_settling_line.replace('{amount}', creditsText(s, r.settling)) : null,
       theme: s.theme_enabled ? { name: s.theme_name, accent: s.theme_accent } : null,
     },

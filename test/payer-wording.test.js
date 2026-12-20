@@ -1,4 +1,4 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: scanned payer outputs (receipts in USD and INR, e-mails, balance, quote, health, conversion errors, invoice 404) must not show the product word, GSTIN, GST, the word tax, or "tax invoice".
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: scanned payer outputs (receipts in USD and INR, e-mails, balance, quote, health, conversion errors) must not show the product word, GSTIN, GST, the word tax, or "tax invoice".
 // Run: node --test test/payer-wording.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -75,18 +75,18 @@ test('conversion error answers contain no forbidden word (the two messages that 
   // no TDS rate set yet: refused with a 409 answer (src/convert.js:28)
   const notSet = await conv(2000);
   assert.equal(notSet.body.error.code, 'conversion_not_configured');
-  assert.match(notSet.body.error.message, /TDS rate/);
+  assert.match(notSet.body.error.message, /not available yet/);
   assert.ok(!FORBIDDEN.test(JSON.stringify(notSet.body)), 'conversion_not_configured: forbidden word found');
 
   // a 100% TDS rate leaves nothing: refused with a 422 answer (src/convert.js:48). Net is gross minus TDS; GST is always 0 (src/convert.js:22)
   await s.admin.put('/v1/admin/settings', { tds_rate_bps: 10000 });
   const nothingLeft = await conv(2000);
   assert.equal(nothingLeft.body.error.code, 'below_minimum');
-  assert.match(nothingLeft.body.error.message, /after deductions/);
+  assert.match(nothingLeft.body.error.message, /Nothing would be left to pay out/);
   assert.ok(!FORBIDDEN.test(JSON.stringify(nothingLeft.body)), 'below_minimum: forbidden word found');
 });
 
-test('invoice route error answers contain no forbidden word', async () => {
+test('the key-only invoice route 404 answer (not payer output) contains no forbidden word', async () => {
   const s = await setup();
   const missing = await s.admin.get('/v1/invoices/inv_00000000000000000000000000000000');
   assert.equal(missing.status, 404);

@@ -41,7 +41,7 @@ test('hold, minimum and amount rules; request only records, never pays', async (
   s.clock.t += 7 * DAY;
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
-  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$20.00');
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$20.00 (before deductions)');
   assert.equal((await conv(s.api, 1000)).body.error.code, 'below_minimum'); // min 1500
   assert.equal((await conv(s.api, 2500)).body.error.code, 'more_than_convertible');
   const ok = await conv(s.api, 1600);

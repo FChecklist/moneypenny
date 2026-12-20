@@ -4,7 +4,7 @@ A small ledger that keeps **Moneypenny** for people: what they have, what they s
 The currency name, unit word and symbol are tenant settings (default name "Moneypenny", label "moneypenny", symbol = the built-in coin icon). 100 credits = US$1 (also a setting). One balance on screen. Phase 0: runs on this laptop only. Nothing is live.
 
 **Status:** local build. Not deployed. No payments, no cash-out, no real accounts.
-The public name is one setting (`product_name`). The code name is MNP.
+`product_name` is stored per tenant, but no payer output reads it. The code name is MNP.
 
 ## What it does, in plain words
 
