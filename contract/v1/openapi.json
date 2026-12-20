@@ -146,7 +146,7 @@
     },
     "conversion_not_configured": {
       "status": 409,
-      "meaning": "Conversion needs its TDS rate set first."
+      "meaning": "Conversion is not available yet."
     },
     "conversion_off": {
       "status": 403,
