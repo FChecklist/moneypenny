@@ -175,6 +175,22 @@ test('the rupee line is hidden when the daily rate row came from the stub source
   assert.equal((await conv(s.api, 2000)).body.error.code, 'conversion_no_rate_source');
 });
 
+test('a US$ conversion is allowed on a stub-rate row, while an INR one is still refused', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  await s.db.run("INSERT INTO fx_rate (currency, rate_x10000, source, fetched_at, valid_from, valid_to, margin_bps, status, note) VALUES ('INR', 700000, 'stub', ?, ?, ?, 0, 'active', 'test stub')", s.clock.t, s.clock.t, utcDayStart(s.clock.t) + DAY);
+  // US$ never reads the rate, so the wallet line and the request agree
+  assert.equal((await bal(s.api, 'a@x.com')).display.convert_line, 'You can convert 2,000 Credits = US$20.00, before deductions');
+  const ok = await conv(s.api, 2000);
+  assert.notEqual(ok.body.error?.code, 'conversion_no_rate_source');
+  assert.equal(ok.body.currency, 'USD');
+  // switching to INR on the same stub row is refused as before
+  await s.admin.put('/v1/admin/settings', { conversion_currency: 'INR' });
+  assert.equal((await conv(s.api, 1000)).body.error.code, 'conversion_no_rate_source');
+});
+
 test('the US$ convert line equals the recorded gross when credits_per_usd is 3 (floored, as the request records it)', async () => {
   const s = await setup();
   await s.admin.put('/v1/admin/settings', { credits_per_usd: 3, conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
