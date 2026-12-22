@@ -144,9 +144,13 @@
       "status": 422,
       "meaning": "Commission can only be a percent of cash received."
     },
+    "conversion_no_rate_source": {
+      "status": 503,
+      "meaning": "Conversion is not available: no real exchange-rate source is set up."
+    },
     "conversion_not_configured": {
       "status": 409,
-      "meaning": "Conversion needs its tax setting first."
+      "meaning": "Conversion is not available yet."
     },
     "conversion_off": {
       "status": 403,
@@ -582,7 +586,7 @@
                   "conversion_enabled": false,
                   "fx_stale": false,
                   "display": {
-                    "label": "Moneypenny",
+                    "label": "Credits",
                     "symbol": "MC",
                     "unit": "credits",
                     "credits": 1250,
@@ -678,7 +682,7 @@
                   "ok": true,
                   "credits": 2000,
                   "credits_text": "2,000 credits",
-                  "currency_name": "Moneypenny",
+                  "currency_name": "Credits",
                   "usd": "20.00",
                   "usd_minor": 2000,
                   "inr_minor": 147000,

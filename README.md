@@ -1,10 +1,10 @@
 # Corporate Moneypenny
 
-A small ledger that keeps **Moneypenny** for people: what they have, what they spent, what they earned.
-The currency name, unit word and symbol are tenant settings (default name "Moneypenny", label "moneypenny", symbol = the built-in coin icon). 100 credits = US$1 (also a setting). One balance on screen. Phase 0: runs on this laptop only. Nothing is live.
+A small ledger that keeps **credits** for people: what they have, what they spent, what they earned.
+The currency name, unit word and symbol are tenant settings (default name "Credits", label "credits", symbol = the built-in coin icon; a tenant that already stores other values keeps them). 100 credits = US$1 (also a setting). One balance on screen. Phase 0: runs on this laptop only. Nothing is live.
 
 **Status:** local build. Not deployed. No payments, no cash-out, no real accounts.
-The public name is one setting (`product_name`). The code name is MNP.
+`product_name` is stored per tenant, but no payer output reads it. The code name is MNP.
 
 ## What it does, in plain words
 
@@ -87,3 +87,9 @@ The first-ever rate row is only checked against the technical band (₹10 to ₹
 address check is name-based; the sender does not check the resolved IP yet (only admin-registered endpoints can receive).
 Denied or failed AI calls (wrong key class, switched off, rolled back) leave only a nonce, not an audit entry. The wording rule is a deny-list plus an allow-list for the symbol; an owner-approved list of currency names would be stricter.
 More known design gaps (audit 7): credits returned from a cancelled order now last to 23:59:59.999 IST on day 365 from the return (0.4.2, owner ruling 5 Dec 2026; was at least 30 days), and a rejected conversion returns a commission lot with no expiry; a chargeback for a payment nobody has noted yet returns 404 and records nothing; `rail/confirm` and `credit_purchase` do not check that a noted payer is the account being credited; and the rail `instruct` call also runs inside the transaction, so the real rail must be idempotent by `request_id` (same for `createOrder` by `order_id`).
+
+## Manual proof runs (test workflow)
+`.github/workflows/test.yml` runs on push and pull request. It also runs by hand (workflow_dispatch) with three inputs:
+- `base_sha`: a full 40-character commit SHA. Used only with `base_proof`.
+- `base_proof` (true or false): checks out `base_sha`, copies in test/payer-wording.test.js, and requires the test file to fail there with the forbidden-word marker in its output. One of its three tests fails with "forbidden word found"; another fails earlier, on a not-available-yet assertion (test/payer-wording.test.js:78). tools/base-proof.sh checks only that the marker appears.
+- `mutation` (none, A, B or C): puts one banned thing back into the code and requires the test to catch it (tools/mutation-check.sh, tools/mutate.mjs). A is the receipt title, B a GSTIN line in the e-mail text, C the default currency name.

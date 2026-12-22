@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 // One test (or more) for every finding of independent audit 4.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -259,7 +260,7 @@ test('A6-4. wording rules: look-alike letters, accents, leetspeak, other words, 
   for (const bad of [{ currency_name: 'fаke' }, { currency_name: 'fáke' }, { currency_name: 'f*ake' }, { currency_name: 'fak3' }, { currency_name: 'worthless' }, { currency_name: 'Junk coins' }, { currency_name: 'Mono' + 'poly' }, { unit_label: '$' }, { unit_label: 'US$' }, { currency_name: '€' }, { unit_symbol: 'S' }, { unit_symbol: 'Ѕ' }, { unit_symbol: 'USD' }]) {
     assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
   }
-  assert.equal((await put({ currency_name: 'Moneypenny', unit_label: 'moneypenny', unit_symbol: 'coin' })).status, 200);
+  assert.equal((await put({ currency_name: 'Credits', unit_label: 'credits', unit_symbol: 'coin' })).status, 200);
 });
 
 test('A6-5. the admin page signs exactly what the server checks', async () => {

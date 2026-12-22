@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, bal, buy, event, MIN } from './helpers.js';
@@ -138,7 +139,7 @@ test('tenants cannot see or touch each other', async () => {
   // admin keys only reach their own tenant's settings and rules
   const ba = b.admin;
   await ba.put('/v1/admin/settings', { currency_name: 'Pts' });
-  assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.currency_name, 'Moneypenny');
+  assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.currency_name, 'Credits');
   assert.equal((await ba.get('/v1/admin/rules')).body.rules.length, 0);
   assert.equal((await s.admin.get('/v1/admin/rules')).body.rules.length, 5);
 });

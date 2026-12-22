@@ -7,9 +7,9 @@ Change them with `PUT /v1/admin/settings` or the local admin page. Every change 
 
 | Setting | Starting value | Meaning |
 |---|---|---|
-| `product_name` | `"Corporate Moneypenny"` | Public product name shown to people. |
-| `currency_name` | `"Moneypenny"` | Name of the currency shown to people (a tenant can rename it). |
-| `unit_label` | `"moneypenny"` | Word used after a number (lower case). |
+| `product_name` | `"Corporate Credits"` | Product name. No payer output in this repo reads it; default only. |
+| `currency_name` | `"Credits"` | Name of the currency shown to people (a tenant can rename it). |
+| `unit_label` | `"credits"` | Word used after a number (lower case). |
 | `unit_symbol` | `"coin"` | Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign. |
 | `terms_url` | `null` | Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance. |
 | `credits_per_usd` | `100` | Credits per US$1 (100 = one credit is one cent). |
@@ -51,6 +51,7 @@ Change them with `PUT /v1/admin/settings` or the local admin page. Every change 
 | `gst_rate_bps` | `null` | GST rate on conversions in basis points. Recorded on entries; unset = none. |
 | `tds_rate_bps` | `null` | TDS rate in basis points. Must be set (by the CA) before conversion can be used. |
 | `refund_money_enabled` | `0` | Allow refunds of the money paid for unspent bought credits. |
+| `product_binding_enforced` | `0` | PAY-FIX-1: when on, a key bound to one product is refused (403) for another product, but only when the request names that product (body or query) or a game_pay order_ref. Requests that name only an order_id, hold, token or payment id are not checked. Invoice reads (GET /v1/invoices, GET /v1/invoices/{id}) check the key product whatever this setting says (src/invoice/routes.js:15-24, :46). Off by default; the owner lists bindings first (GET /v1/admin/key_bindings). |
 | `blocked_email_domains` | `["mailinator.com","guerrillamail.com","10minutemail.com","tempmail.com","yopmail.com","trashmail.com"]` | Throw-away e-mail domains that earn nothing. |
 | `account_events_per_day` | `20` | Earning events counted per person per 24 hours. |
 | `new_accounts_per_hour` | `100` | New people created by earning events per hour. |

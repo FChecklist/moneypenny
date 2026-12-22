@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 // The gate: price list, spend by item, buying credits through the payment rail, outbox, health, degraded cache.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -199,7 +200,7 @@ test('degraded mode: a recent balance is still shown (marked) if the database ca
   assert.equal((await bal(s.read, 'a@x.com', false)).balance, 700);
 });
 
-test('white label: renamed currency, and no response forces the Moneypenny name', async () => {
+test('white label: renamed currency, and no response forces the product name', async () => {
   const s = await setup();
   await s.admin.put('/v1/admin/settings', { currency_name: 'Acme Coins', unit_label: 'coins', unit_symbol: 'AC' });
   await setItem(s, 100);
@@ -226,13 +227,13 @@ test('white label: renamed currency, and no response forces the Moneypenny name'
 test('default currency name and unit', async () => {
   const s = await setup();
   const d = (await s.read.get('/v1/balance?email=a@x.com')).body.display;
-  assert.equal(d.label, 'Moneypenny');
-  assert.equal(d.unit, 'moneypenny');
+  assert.equal(d.label, 'Credits');
+  assert.equal(d.unit, 'credits');
   assert.equal(d.symbol, 'coin');
   assert.match(d.icon_svg, /^<svg /);
-  assert.equal(d.text, '0 Moneypenny = US$0.00');
+  assert.equal(d.text, '0 Credits = US$0.00');
   const q = (await s.read.get('/v1/quote?credits=150')).body;
-  assert.match(q.display_text, /^150 Moneypenny = US\$1\.50 \(about ₹/);
+  assert.match(q.display_text, /^150 Credits = US\$1\.50 \(about ₹/);
   // never a bare symbol
   assert.ok(!/^[$]/.test(q.display_text));
 });

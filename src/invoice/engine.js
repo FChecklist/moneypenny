@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: invoice engine (numbering, snapshot, credit transaction IDs); new snapshots name the credits Credits.
 // The one invoice engine (docs/INVOICE-SPEC.md). Everything here is per payment and per applied item, never per product:
 // a product only differs by its row in products.js.
 //
@@ -112,7 +113,7 @@ export async function issueInvoice(ctx, p) {
     buyer: { name: meta.name ?? null, email: p.account.email_norm, account_ref: meta.ref ?? `MNP-${p.account.id.replace(/^acc_/, '').slice(0, 8)}`, account_id: p.account.id },
     item: meta.item ?? {},
     payment: { rzp_payment_id: meta.rzp_payment_id ?? p.paymentRef, paid_at: paidAt, currency: p.currency, amount_minor: total },
-    lines: [{ description: 'Moneypenny Credits', credit_word: row.credit_word, credits: p.credits, qty: 1, unit_minor: total, amount_minor: total }],
+    lines: [{ description: 'Credits', credit_word: row.credit_word, credits: p.credits, qty: 1, unit_minor: total, amount_minor: total }],
     subtotal_minor: total, discount_minor: 0, total_minor: total, paid_minor: total, due_minor: 0,
     statement: { opening_credits: p.openingCredits, purchased_credits: p.credits, rate_x10000: mulDiv(total, 100, p.credits) },
     fx: series === 'IN' ? null : await fxFacts(ctx, s, p.currency, total),

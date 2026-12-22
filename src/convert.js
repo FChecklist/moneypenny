@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: conversion error answers avoid the word tax (TDS wording).
 // Conversion engine skeleton. Commission credits -> an instruction for real money.
 // Everything here CALCULATES and RECORDS. Real money moves only behind a payment rail (rail.js),
 // and only a person can record that it was paid. Off by default.
@@ -24,7 +25,7 @@ export function calculate(s, credits) {
 
 function needOn(s) {
   if (!s.conversion_enabled) throw new ApiError(403, 'conversion_off', 'Conversion is not switched on.');
-  if (s.tds_rate_bps == null) throw new ApiError(409, 'conversion_not_configured', 'Conversion needs its tax setting first.');
+  if (s.tds_rate_bps == null) throw new ApiError(409, 'conversion_not_configured', 'Conversion is not available yet.');
 }
 
 export async function convertRequest(ctx, b) {
@@ -33,6 +34,8 @@ export async function convertRequest(ctx, b) {
   const acc = await findAccount(ctx, b.email);
   if (!acc) throw new ApiError(404, 'no_account', 'No such person.');
   if (acc.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');
+  // Only a rupee payout reads the exchange rate; a US$ payout uses the fixed 100 cents, so a sample (stub) rate does not matter to it and the wallet still offers the US$ line.
+  if (s.conversion_currency === 'INR' && s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'conversion_no_rate_source', 'Conversion is not available: no real exchange-rate source is set up.'); // a stub row holds sample numbers (gate.js:115 refuses stub INR orders too)
   if (s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly.');
   const credits = int(b.credits, 'credits', { min: 1 });
   if (credits < s.conversion_min_credits) throw new ApiError(422, 'below_minimum', `The smallest request is ${s.conversion_min_credits} credits.`);
@@ -44,7 +47,7 @@ export async function convertRequest(ctx, b) {
   const avail = lots.reduce((a, l) => a + l.remaining, 0);
   if (credits > avail) throw new ApiError(422, 'more_than_convertible', `Only ${avail} credits can be converted now.`, { can_convert: avail });
   const calc = calculate(s, credits);
-  if (calc.net_minor <= 0) throw new ApiError(422, 'below_minimum', 'Nothing would be left after tax.');
+  if (calc.net_minor <= 0) throw new ApiError(422, 'below_minimum', 'Nothing would be left to pay out.');
   const id = newId('cnv');
   const status = s.conversion_approval_required ? 'requested' : 'approved';
   await ctx.db.run(

@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: tenant defaults and money text helpers (US$ from whole cents, rupees, credits).
 // Every rule is a per-tenant setting stored in the database. DEFAULTS below is only
 // the starting template copied to a new tenant; the engine reads the database.
 import { ApiError } from './util.js';
@@ -5,9 +6,9 @@ import { audit } from './audit.js';
 import { currentRate } from './fx.js';
 
 export const SCHEMA = {
-  product_name: { type: 'str', def: 'Corporate Moneypenny', doc: 'Public product name shown to people.' },
-  currency_name: { type: 'str', def: 'Moneypenny', doc: 'Name of the currency shown to people (a tenant can rename it).' },
-  unit_label: { type: 'str', def: 'moneypenny', doc: 'Word used after a number (lower case).' },
+  product_name: { type: 'str', def: 'Corporate Credits', doc: 'Product name. No payer output in this repo reads it; default only.' },
+  currency_name: { type: 'str', def: 'Credits', doc: 'Name of the currency shown to people (a tenant can rename it).' },
+  unit_label: { type: 'str', def: 'credits', doc: 'Word used after a number (lower case).' },
   unit_symbol: { type: 'str', def: 'coin', doc: "Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign." },
   terms_url: { type: 'url', def: null, doc: 'Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance.' },
   credits_per_usd: { type: 'int', def: 100, min: 1, max: 100000, doc: 'Credits per US$1 (100 = one credit is one cent).' },
@@ -49,7 +50,7 @@ export const SCHEMA = {
   gst_rate_bps: { type: 'intnull', def: null, min: 0, max: 10000, doc: 'GST rate on conversions in basis points. Recorded on entries; unset = none.' },
   tds_rate_bps: { type: 'intnull', def: null, min: 0, max: 10000, doc: 'TDS rate in basis points. Must be set (by the CA) before conversion can be used.' },
   refund_money_enabled: { type: 'bool', def: 0, doc: 'Allow refunds of the money paid for unspent bought credits.' },
-  product_binding_enforced: { type: 'bool', def: 0, doc: 'PAY-FIX-1: when on, a key bound to one product is refused (403) for another product. Off by default; the owner lists bindings first (GET /v1/admin/key_bindings).' },
+  product_binding_enforced: { type: 'bool', def: 0, doc: 'PAY-FIX-1: when on, a key bound to one product is refused (403) for another product, but only when the request names that product (body or query) or a game_pay order_ref. Requests that name only an order_id, hold, token or payment id are not checked. Invoice reads (GET /v1/invoices, GET /v1/invoices/{id}) check the key product whatever this setting says (src/invoice/routes.js:15-24, :46). Off by default; the owner lists bindings first (GET /v1/admin/key_bindings).' },
   blocked_email_domains: { type: 'domains', def: ['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'yopmail.com', 'trashmail.com'], doc: 'Throw-away e-mail domains that earn nothing.' },
   account_events_per_day: { type: 'int', def: 20, min: 1, max: 100000, doc: 'Earning events counted per person per 24 hours.' },
   new_accounts_per_hour: { type: 'int', def: 100, min: 1, max: 1000000, doc: 'New people created by earning events per hour.' },
@@ -226,6 +227,10 @@ export function packPrice(s, credits) {
 }
 export function fmtUsd(s, credits) {
   return (credits / s.credits_per_usd).toFixed(2);
+}
+/** US$ text from whole cents, with no extra rounding. Used by the convert line so it shows exactly the gross a request records (floored in calculate()). */
+export function fmtUsdMinor(cents) {
+  return (Math.round(cents) / 100).toFixed(2);
 }
 export const fmtCredits = (n) => Number(n).toLocaleString('en-US');
 /** Rupees for a person to read: the rupee sign and Indian grouping (2,39,900), paise only when there are some. Own grouping, no locale data needed. */

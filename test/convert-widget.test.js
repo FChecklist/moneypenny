@@ -1,9 +1,11 @@
+// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setup, bal, event, DAY } from './helpers.js';
+import { setup, bal, event, DAY, HOUR } from './helpers.js';
 import { renderBalance } from '../packages/widget/index.js';
 import { scan } from '../scripts/scan-words.js';
 import { verifyBalances } from '../src/ledger.js';
+import { overrideRate, utcDayStart } from '../src/fx.js';
 
 const earn = (api, email = 'a@x.com') => event(api, email, 'referral_sale_paid', { payer_email: 'b@y.com', cash_minor: 20000, currency: 'USD' }); // 2000 credits
 const conv = (api, credits) => api.post('/v1/convert_request', { email: 'a@x.com', credits });
@@ -21,7 +23,7 @@ test('conversion is OFF by default: nothing is recorded', async () => {
   assert.equal(b.display.convert_line, null);
 });
 
-test('when switched on it needs the tax setting first', async () => {
+test('when switched on it needs the TDS rate first', async () => {
   const s = await setup();
   await s.admin.put('/v1/admin/settings', { conversion_enabled: true });
   await earn(s.api);
@@ -38,9 +40,12 @@ test('hold, minimum and amount rules; request only records, never pays', async (
   assert.equal((await bal(s.api, 'a@x.com')).can_convert, 0);
   assert.equal((await conv(s.api, 2000)).body.error.code, 'more_than_convertible');
   s.clock.t += 7 * DAY;
+  // a daily rate row is needed for the rupee line (no row = no INR line, see the next test); ₹70 per US$ is the table value
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate');
   const b = await bal(s.api, 'a@x.com');
   assert.equal(b.can_convert, 2000);
-  assert.equal(b.display.convert_line, 'You can convert 2,000 Moneypenny = US$20.00');
+  // default payout currency is INR: the line gives the rupee amount at the rate of the day, not the US$ face value
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = ₹1,400 at the rate of 02 Dec 2026, before deductions'); // the override is at T0 + 15 days (clock T0 = 2026-11-17 09:00 UTC, test/helpers.js:12)
   assert.equal((await conv(s.api, 1000)).body.error.code, 'below_minimum'); // min 1500
   assert.equal((await conv(s.api, 2500)).body.error.code, 'more_than_convertible');
   const ok = await conv(s.api, 1600);
@@ -72,7 +77,7 @@ test('widget shows one number and an optional convert line, and escapes everythi
   const s = await setup();
   const b = await bal(s.api, 'a@x.com');
   const html = renderBalance(b.display);
-  assert.match(html, /Moneypenny/);
+  assert.match(html, /Credits/);
   assert.match(html, /<svg /); // the built-in coin icon
   assert.match(html, /<\/span> 0</);
   assert.ok(!html.includes('mnp-line'));
@@ -96,7 +101,7 @@ test('theme off gives identical balances; the skin only changes the look', async
 
 test('product name is one setting', async () => {
   const s = await setup();
-  assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.product_name, 'Corporate Moneypenny');
+  assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.product_name, 'Corporate Credits');
   await s.admin.put('/v1/admin/settings', { product_name: 'Acme Points' });
   assert.equal((await s.admin.get('/v1/admin/settings')).body.settings.product_name, 'Acme Points');
 });
@@ -119,4 +124,92 @@ test('no secrets or keys committed: no long hex/base64 strings in source', async
   };
   walk('.');
   assert.deepEqual(bad, []);
+});
+
+test('no rupee convert line without a daily rate row: the stand-in rate is never quoted as current', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14 });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000); // the credits are still convertible; only the rupee line is left out
+  assert.equal(b.display.convert_line, null);
+});
+
+test('the rupee line is hidden once the daily rate is only a fallback (past its UTC day); the US$ line stays', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14 });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate'); // fresh until the end of this UTC day
+  assert.match((await bal(s.api, 'a@x.com')).display.convert_line, /₹1,400 at the rate of 17 Dec 2026/);
+  // The clock starts at T0 = 2026-11-17 09:00 UTC (test/helpers.js:12), so +30 days is 17 Dec 09:00 UTC and the row is valid to 18 Dec 00:00 UTC.
+  // +16 hours then crosses UTC midnight (the row is no longer fresh) while the row is only 16 hours old, inside fx_max_age_hours (24): a fallback.
+  s.clock.t += 16 * HOUR;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000); // still convertible, as before
+  assert.equal(b.display.convert_line, null);
+});
+
+test('the US$ convert line stays while the rate is only a fallback', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  await overrideRate(s.db, 'INR', 70, s.clock.t, 'test rate');
+  s.clock.t += 16 * HOUR;
+  assert.equal((await bal(s.api, 'a@x.com')).display.convert_line, 'You can convert 2,000 Credits = US$20.00, before deductions');
+});
+
+test('the rupee line is hidden when the daily rate row came from the stub source', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14 });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  // a stub row is fresh (written today) but holds sample numbers: no rupee line (gate.js:115 also refuses stub INR orders)
+  await s.db.run("INSERT INTO fx_rate (currency, rate_x10000, source, fetched_at, valid_from, valid_to, margin_bps, status, note) VALUES ('INR', 700000, 'stub', ?, ?, ?, 0, 'active', 'test stub')", s.clock.t, s.clock.t, utcDayStart(s.clock.t) + DAY);
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000);
+  assert.equal(b.display.convert_line, null);
+  // a request is refused too, so the stub rate is never recorded as a conversion (convert.js: conversion_no_rate_source)
+  assert.equal((await conv(s.api, 2000)).body.error.code, 'conversion_no_rate_source');
+});
+
+test('a US$ conversion is allowed on a stub-rate row, while an INR one is still refused', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  await s.db.run("INSERT INTO fx_rate (currency, rate_x10000, source, fetched_at, valid_from, valid_to, margin_bps, status, note) VALUES ('INR', 700000, 'stub', ?, ?, ?, 0, 'active', 'test stub')", s.clock.t, s.clock.t, utcDayStart(s.clock.t) + DAY);
+  // US$ never reads the rate, so the wallet line and the request agree
+  assert.equal((await bal(s.api, 'a@x.com')).display.convert_line, 'You can convert 2,000 Credits = US$20.00, before deductions');
+  const ok = await conv(s.api, 2000);
+  assert.notEqual(ok.body.error?.code, 'conversion_no_rate_source');
+  assert.equal(ok.body.currency, 'USD');
+  // switching to INR on the same stub row is refused as before
+  await s.admin.put('/v1/admin/settings', { conversion_currency: 'INR' });
+  assert.equal((await conv(s.api, 1000)).body.error.code, 'conversion_no_rate_source');
+});
+
+test('the US$ convert line equals the recorded gross when credits_per_usd is 3 (floored, as the request records it)', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { credits_per_usd: 3, conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  // cash of 666,667 cents (US$6,666.67) is 20,000 credits at 3 per US$1 (src/wallet.js:258-259 floors it); the 10% commission on that is 2,000 credits
+  await event(s.api, 'a@x.com', 'referral_sale_paid', { payer_email: 'b@y.com', cash_minor: 666667, currency: 'USD' });
+  s.clock.t += 30 * DAY;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.can_convert, 2000);
+  // 2000 / 3 = 666.666... US$; calculate() floors to 66666 cents = US$666.66, and the line must show the same figure
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$666.66, before deductions');
+  const ok = await conv(s.api, 2000);
+  assert.equal(ok.body.gross_minor, 66666);
+});
+
+test('the convert line gives the US$ amount when the payout is in USD, before deductions', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { conversion_enabled: true, tds_rate_bps: 1000, conversion_hold_days: 14, conversion_currency: 'USD' });
+  await earn(s.api);
+  s.clock.t += 30 * DAY;
+  const b = await bal(s.api, 'a@x.com');
+  assert.equal(b.display.convert_line, 'You can convert 2,000 Credits = US$20.00, before deductions');
 });
