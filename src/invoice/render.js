@@ -104,7 +104,6 @@ const CSS = `
   .totals .due td { color: #1B7F5C; font-weight: 700; }
   .ledger td:first-child { width: 58%; }
   .ledger .bal td { background: #FFF3D6; font-weight: 800; }
-  .gst { text-align: right; margin-top: 2px; }
   .note { margin-top: 12px; padding: 8px 10px; border-left: 4px solid #FFC93C; background: #FFFBEF; font-size: 11.5px; }
   .foot { margin-top: 18px; border-top: 3px solid #E23E57; padding-top: 10px; text-align: center; }
   .foot .own { font-size: 12.5px; font-weight: 700; letter-spacing: .5px; }
@@ -188,7 +187,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     <tr><td>Amount paid</td><td class="r">${esc(money(v.paid_minor, c))}</td></tr>
     <tr class="due"><td>Balance due</td><td class="r">${esc(money(v.due_minor, c))}</td></tr>
   </table>
-  <div class="muted gst">${esc(GST_LINE)}</div>
+  <div class="muted" style="text-align:right;margin-top:2px">${esc(GST_LINE)}</div>
 
   <h2><span class="ic">&#9673;</span>Credit statement · ${esc(w.name)}</h2>
   <div class="muted" style="margin-bottom:5px">Values below are at the rate on the purchase date.</div>
