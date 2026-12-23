@@ -1,4 +1,4 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: expected strings follow the payer wording (credits, Receipt).
+// Project: MONEYPENNY | Version: 0.5.9 | Change ID: CHG-MNP-20261223-WO16 | Date: 2026-12-23 | Purpose: expected strings follow the payer wording (credits, Receipt); every receipt prints "GST is not applicable" once; US$ not USD; the tenant's currency words.
 // The invoice engine (docs/INVOICE-SPEC.md section 7). Run: node --test test/invoice.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +9,8 @@ import { hmacHex } from '../src/util.js';
 import { PRODUCTS, productRow, productCode } from '../src/invoice/products.js';
 import { nextNumber, seriesFor, fyOf, issueInvoice, mulDiv } from '../src/invoice/engine.js';
 import { renderHtml, renderText, money } from '../src/invoice/render.js';
+// The one tax line the owner chose (D-18 answer A, 23 Dec 2026), written out here so the test does not depend on the code it checks.
+const GST_LINE = 'GST is not applicable';
 import { refreshRates } from '../src/fx.js';
 
 const IST = 19800000;
@@ -282,16 +284,23 @@ test('all 7 product rows render with only their own brand words, the exact foote
       assert.ok(!ADDRESS_WORDS.test(out.replace(/<[^>]*>/g, ' ')), `${row.key} ${label}: address word`);
       assert.ok(!PLACE_WORDS.test(out.replace(/<[^>]*>/g, ' ')), `${row.key} ${label}: place name`);
       assert.ok(!/\bfree\b/i.test(out.replace(/<style[\s\S]*?<\/style>/g, '')), `${row.key} ${label}: "free"`);
-      assert.ok(!/GST/i.test(out), `${row.key} ${label}: GST line`);
+      // D-18 answer A: the one tax line, exactly once, and no other GST wording (no GSTIN, no rate)
+      assert.equal(out.split('GST is not applicable').length - 1, 1, `${row.key} ${label}: the GST line exactly once`);
+      assert.ok(!/GST/i.test(out.split('GST is not applicable').join('')), `${row.key} ${label}: other GST wording`);
       assert.ok(!/[☐☑☒]|type="checkbox"/.test(out), `${row.key} ${label}: tick box`);
       for (const word of ['Receipt no.', 'Receipt date', 'Billed to', ...(label === 'page' ? ['Description'] : []), 'Qty', 'Unit price', 'Sub-total', 'Discount', 'Total', 'Amount paid', 'Balance due', 'Opening balance', 'Closing balance']) assert.ok(out.includes(word), `${row.key} ${label}: ${word}`);
     }
     if (row.key === 'dpdp') assert.ok(!results.dpdp.page.includes('✉') && !results.dpdp.page.includes('&#9993;'), 'no mailbox is printed when none is fixed');
   }
-  // the symbol follows the currency: rupee sign for INR, dollar sign for USD
+  // the symbol follows the currency: rupee sign for INR, US$ for USD (never "USD" and never a bare dollar sign)
   assert.ok(results.rwa.page.includes('₹') && results.rwa.text.includes('₹ 2,399.00'));
   assert.ok(!results.rwa.page.includes('$'));
-  assert.ok(results.hoa.text.includes('$ 34.00') && !results.hoa.text.includes('₹'));
+  assert.ok(results.hoa.text.includes('US$ 34.00') && !results.hoa.text.includes('₹'));
+  for (const k of ['hoa', 'bingo']) for (const [label, out] of Object.entries(results[k])) {
+    assert.ok(!/USD/.test(out), `${k} ${label}: "USD" shown to the payer`);
+    assert.ok(!/(^|[^S])\$/m.test(out.replace(/<style[\s\S]*?<\/style>/g, '')), `${k} ${label}: a bare dollar sign`);
+    assert.ok(out.includes('Currency') && /Currency<\/td><td>US\$<\/td>|Currency: US\$\n/.test(out), `${k} ${label}: currency reads US$`);
+  }
   // section order is the approved one
   const order = ['Receipt details', 'Billed to', 'Payment received', 'What was sold', 'Credit statement', 'In short', 'is a brand owned by'];
   const idx = order.map((w) => results.housie.page.indexOf(w));
@@ -301,8 +310,8 @@ test('all 7 product rows render with only their own brand words, the exact foote
 test('money: symbols, Indian grouping, no decimals lost', () => {
   assert.equal(money(239900, 'INR'), '₹ 2,399.00');
   assert.equal(money(12345678, 'INR'), '₹ 1,23,456.78');
-  assert.equal(money(3400, 'USD'), '$ 34.00');
-  assert.equal(money(5, 'USD'), '$ 0.05');
+  assert.equal(money(3400, 'USD'), 'US$ 34.00');
+  assert.equal(money(5, 'USD'), 'US$ 0.05');
 });
 
 // ---------- foreign invoices: the INR equivalent and the named rate ----------
@@ -319,7 +328,7 @@ test('a foreign invoice shows the INR equivalent and the named rate when a real 
   assert.equal(b.fx.inr_equiv_minor, 83500); // $10.00 at 83.5 = ₹835.00
   assert.equal(b.fx.rate_source, 'Exchange Rate API');
   const page = await html(s, real.confirm.invoice_id);
-  assert.match(page, /₹ 835\.00/); assert.match(page, /1 USD = ₹ 83\.5000 \(Exchange Rate API, rate of /);
+  assert.match(page, /₹ 835\.00/); assert.match(page, /1 US\$ = ₹ 83\.5000 \(Exchange Rate API, rate of /);
   // an Indian invoice carries no exchange-rate facts at all
   const rupees = (await s.db.first("SELECT snapshot FROM invoice WHERE series = 'EX' LIMIT 1")).snapshot;
   assert.ok(JSON.parse(rupees).fx);
@@ -592,4 +601,80 @@ test('rendering escapes what a product sent', async () => {
   const page = await html(s, p.confirm.invoice_id);
   assert.ok(!page.includes('<script>alert'));
   assert.ok(!page.includes('<b>x</b>'));
+});
+
+// ---------- WO-16 (23 Dec 2026): GST line (D-18 A), US$, the tenant's currency words (AUD-MNP-01) ----------
+test('D-18 A: the GST line is exactly "GST is not applicable", printed once on the page, the e-mail HTML and the text, INR and US$', async () => {
+  assert.equal((await import('../src/invoice/render.js')).GST_LINE, GST_LINE); // the code names the same sentence
+  const s = await setup({ allowStubRate: true });
+  await s.admin.put('/v1/admin/settings', { inr_packs: { 3400: 239900 } });
+  for (const cur of ['INR', 'USD']) {
+    const p = await pay(s, { cur });
+    const full = await fullOf(s, p.confirm.invoice_id);
+    for (const [label, out] of [['page', await html(s, p.confirm.invoice_id)], ['email', renderHtml(full.invoice, { mode: 'email', link: full.view_url })], ['text', renderText(full.invoice)]]) {
+      assert.equal(out.split(GST_LINE).length - 1, 1, `${cur} ${label}: once`);
+      assert.ok(!/GSTIN|GST @|\d+ ?% GST/i.test(out), `${cur} ${label}: no GSTIN or GST rate`);
+    }
+    // the line sits with the totals, after "Balance due" and before the credit statement
+    const text = renderText(full.invoice);
+    assert.ok(text.indexOf('Balance due') < text.indexOf(GST_LINE) && text.indexOf(GST_LINE) < text.indexOf('Credit statement'), `${cur}: placed after the totals`);
+    assert.ok(text.split('\n').includes(`  ${GST_LINE}`), `${cur}: the text line is the sentence alone`);
+  }
+});
+
+test('AUD-MNP-01: a receipt uses the tenant\'s currency name and unit word (frozen at issue), not a fixed "Credits"', async () => {
+  const s = await setup({ allowStubRate: true });
+  await s.admin.put('/v1/admin/settings', { currency_name: 'Points', unit_label: 'points' });
+  const p = await pay(s, { cur: 'USD' });
+  const full = await fullOf(s, p.confirm.invoice_id);
+  assert.deepEqual(full.invoice.words, { currency_name: 'Points', unit_label: 'points' });
+  const page = await html(s, p.confirm.invoice_id);
+  const text = renderText(full.invoice);
+  for (const [label, out] of [['page', page], ['text', text]]) {
+    assert.ok(out.includes('Points (prepaid game credits)'), `${label}: line name`);
+    assert.ok(out.includes('Pack of 3,400 points'), `${label}: pack`);
+    assert.ok(out.includes(label === 'page' ? 'Credit statement · Points' : 'Credit statement - Points'), `${label}: statement heading`);
+    assert.ok(out.includes('received 3,400 points.'), `${label}: in short`);
+    assert.ok(out.includes('3,400 points are kept safely for you.'), `${label}: kept`);
+    assert.ok(out.includes('1 point = US$ 0.0100'), `${label}: rate`);
+    assert.ok(out.includes('Points left stay in your account'), `${label}: left`);
+    assert.ok(!/Pack of [\d,]+ credits|received [\d,]+ credits|Credits purchased|\(credits left\)/.test(out), `${label}: the fixed word is gone`);
+  }
+  // a later rename does not change a receipt already issued (the words are frozen on it)
+  await s.admin.put('/v1/admin/settings', { currency_name: 'Coins', unit_label: 'coins' });
+  assert.ok((await html(s, p.confirm.invoice_id)).includes('Pack of 3,400 points'));
+  // a receipt issued before 0.5.9 has no words on it and keeps the old fixed words
+  const { words, ...old } = full.invoice;
+  const oldText = renderText(old);
+  assert.ok(oldText.includes('Pack of 3,400 credits') && oldText.includes('Credit statement - Credits') && oldText.includes('1 credit = US$ 0.0100'));
+});
+
+test('the default tenant\'s receipt words are unchanged by AUD-MNP-01 ("Credits", "credits")', async () => {
+  const s = await setup({ allowStubRate: true });
+  const p = await pay(s, { cur: 'USD' });
+  const text = renderText((await fullOf(s, p.confirm.invoice_id)).invoice);
+  for (const w of ['Credits (prepaid game credits) - Pack of 3,400 credits', 'Credit statement - Credits', 'Credits purchased (this receipt): + 3,400 credits', 'Closing balance (credits left)', 'received 3,400 credits.', '1 credit = US$ 0.0100']) assert.ok(text.includes(w), w);
+});
+
+test('S0294: invoices are never auto-deleted: no code path deletes or rewrites an invoice row, and no cron touches the table', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const root = new URL('../', import.meta.url);
+  const files = [];
+  const walk = (rel) => {
+    for (const e of readdirSync(new URL(rel, root), { withFileTypes: true })) {
+      const r = `${rel}${e.name}`;
+      if (e.isDirectory()) walk(`${r}/`);
+      else if (/\.(js|sql)$/.test(e.name) && e.name !== 'migrations.gen.js') files.push(r);
+    }
+  };
+  walk('src/'); walk('migrations/');
+  assert.ok(files.length > 20, 'the scan reads the source');
+  for (const f of files) {
+    const t = readFileSync(new URL(f, root), 'utf8');
+    assert.ok(!/DELETE\s+FROM\s+invoice\b(?!_)/i.test(t), `${f}: deletes invoice rows`);
+    assert.ok(!/DROP\s+TABLE\s+(IF\s+EXISTS\s+)?invoice\b(?!_)/i.test(t), `${f}: drops the invoice table`);
+    assert.ok(!/UPDATE\s+invoice\s+SET\s+[^;]*\bsnapshot\b/i.test(t), `${f}: rewrites a stored invoice`);
+  }
+  // the scheduled jobs (crons) do not name the invoice table at all
+  assert.ok(!/\binvoice\b(?!_)/i.test(readFileSync(new URL('src/scheduled.js', root), 'utf8').replace(/\/\/.*$/gm, '')), 'src/scheduled.js touches invoices');
 });

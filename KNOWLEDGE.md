@@ -1,5 +1,12 @@
 # Knowledge
 
+## Receipts: GST line, US$, currency words; IT Services 409 in_progress (23 Dec 2026, v0.5.9, NOT deployed)
+- Every receipt prints exactly "GST is not applicable" once (owner answer A on D-18), after "Balance due": `GST_LINE` in src/invoice/render.js. Payer-wording scans allow that exact sentence and nothing else with GST in it (test/payer-wording.test.js).
+- Receipts read "US$" for US dollars (SYMBOL in src/invoice/render.js); API, database and Razorpay codes stay "USD".
+- `issueInvoice` freezes `words: { currency_name, unit_label }` from the tenant settings into the snapshot; render.js `wordsOf(view)` reads them, falling back to "Credits" / "credits" for receipts issued before 0.5.9.
+- `itServicesRail` (src/itservices-rail.js): `inProgress(status, data)` = 409 with error exactly "in_progress" is NOT permanent; the rail job retries it. Any other 409 is permanent (dead letter). IT Services must keep that exact answer for its claim-held case (WO-20).
+- Invoices are never deleted or rewritten: triggers invoice_no_update / invoice_no_delete (migrations/0006_invoices.sql:45-46); guard test in test/invoice.test.js (S0294).
+
 ## FX rates (27 Nov 2026, v0.2.0)
 - Rate = USD/INR taken at 00:00 GMT, valid for that UTC day. Older than 24 h (from `fetched_at`) = stale: new INR orders get 503 `rate_stale`; USD still works. A rate fetched at exactly 00:00 therefore has no "fallback" window: it is fresh until midnight, then stale after 24 h.
 - An order keeps its rate for `rate_lock_minutes` (120) even across midnight. A late payment is credited at the new rate. Margin 5% (`fx_margin_bps` 500).

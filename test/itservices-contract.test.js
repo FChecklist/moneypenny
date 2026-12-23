@@ -150,6 +150,46 @@ test('IC8: IT Services answering with another amount than asked is never shown t
   assert.equal(r.body.order.payframe, undefined);
 });
 
+// ---------- AUD-XCH-01: IT Services "in_progress" (409) is a wait, not a refusal ----------
+// IT Services 0.3.3 (its credit-order.js, the claim loop) answers 409 {"error":"in_progress"} while another call is still opening the order
+// for the same payment_ref. Moneypenny must not treat that as a permanent refusal (dead letter, order failed): it tries again later and
+// gets the order IT Services recorded. Every other 409 (a payment_ref used for a different order) stays permanent.
+const inProgressOnce = (its, times = 1) => {
+  let left = times;
+  return async (u, i) => {
+    if (String(u).endsWith('/api/pay/credit-order') && left > 0) { left--; return new Response(JSON.stringify({ error: 'in_progress' }), { status: 409, headers: { 'content-type': 'application/json' } }); }
+    return its.fetch(u, i);
+  };
+};
+
+test('IC8b (AUD-XCH-01): the rail marks 409 "in_progress" as not permanent; 409 for a different order, 400 and 401 stay permanent', async () => {
+  const answer = (status, body) => itServicesRail({ baseUrl: BASE, site: MNP_HOST, siteKey: 'k', fetchImpl: async () => new Response(JSON.stringify(body), { status }) });
+  const order = { order_id: 'ord_1', order_ref: 'gp:G1:1', amount_minor: 239900, currency: 'INR', credits: 3400, payer_email: ORG };
+  const errOf = async (status, body) => { try { await answer(status, body).createOrder(order); } catch (e) { return e; } assert.fail('createOrder should have been refused'); };
+  const wait = await errOf(409, { error: 'in_progress' });
+  assert.equal(wait.code, 'its_409');
+  assert.equal(wait.permanent, false, '409 in_progress must be retried, not dead-lettered');
+  assert.equal((await errOf(409, { error: 'this payment_ref was used for a different order' })).permanent, true);
+  assert.equal((await errOf(409, {})).permanent, true); // a 409 without the exact word stays permanent
+  assert.equal((await errOf(400, { error: 'unknown credit pack' })).permanent, true);
+  assert.equal((await errOf(401, { error: 'unknown site or wrong key' })).permanent, true);
+  assert.equal((await errOf(503, { error: 'paused' })).permanent, false); // the 0.3.3 kill switch answer is also a wait
+});
+
+test('IC8c (AUD-XCH-01): an order answered 409 "in_progress" waits (no dead letter, not failed); the next run gets the order', async () => {
+  const { s, its } = await world();
+  s.app.rail = itServicesRail({ baseUrl: BASE, site: MNP_HOST, siteKey: its.siteKey, now: () => s.clock.t, fetchImpl: inProgressOnce(its) });
+  const r = await start(s);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.order.status, 'pending_rail', 'the order waits for the other call');
+  assert.equal((await s.admin.get('/v1/admin/dead_letters')).body.dead_letters.length, 0);
+  s.clock.t += 5 * MIN;
+  await s.admin.post('/v1/admin/rail/process', {});
+  const st = (await s.read.get('/v1/game_pay/status?order_ref=G1')).body;
+  assert.equal(st.order.status, 'awaiting_payment');
+  assert.equal(its.orders.size, 1); // one Razorpay order, never two
+});
+
 // ---------- confirm: the console path and the IT Services call-back ----------
 test('IC9: console confirm -> credit-verify (contract) -> credits, ONE invoice, game paid; the call-back after it adds nothing', async () => {
   const { s, its, keys } = await world();

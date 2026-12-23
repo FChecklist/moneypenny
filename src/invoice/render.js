@@ -1,14 +1,29 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: payer receipt wording (credits, Receipt, no tax or GST wording).
+// Project: MONEYPENNY | Version: 0.5.9 | Change ID: CHG-MNP-20261223-WO16 | Date: 2026-12-23 | Purpose: every receipt prints "GST is not applicable" (D-18 A), US$ not USD, the tenant's own currency name (AUD-MNP-01).
 // The one invoice template (the approved look: invoice-approved.html). Same layout, colours, section order and wording for every
 // product; only the product row (frozen on the invoice as `brand`) changes the words. Three outputs from one view:
 //   renderHtml(view, {mode:'page'|'email', link})   the print-ready page, or the e-mail body (no inline logo: mail apps drop SVG)
 //   renderText(view, {link})                         plain text for the e-mail
-// No address anywhere (India only). No tax line and no GST wording (the owner is not GST-registered: owner statement, not checked in code). Money is whole minor units; the symbol follows the currency.
+// No address anywhere (India only). Money is whole minor units; the symbol follows the currency (₹ for INR, US$ for USD, never a bare dollar sign).
+// Tax: every receipt prints exactly the one line GST_LINE below (owner answer A on D-18, 23 Dec 2026). No other tax wording, no GSTIN.
+// Currency words: the tenant's own currency name and unit word (settings currency_name and unit_label, src/settings.js) are frozen
+// on the receipt when it is issued (snapshot field `words`, src/invoice/engine.js). A receipt issued before 0.5.9 has no `words`
+// and keeps the old fixed words "Credits" / "credits", so an old receipt reads exactly as it did.
 import { LOGOS } from './logos.js';
 import { fmtDate, fmtTime } from './engine.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const SYMBOL = { INR: '₹', USD: '$' };
+const SYMBOL = { INR: '₹', USD: 'US$' };
+// The one tax line (owner answer A on D-18): printed once on every receipt page, e-mail and text. Exported so tests check the exact words.
+export const GST_LINE = 'GST is not applicable';
+/** The currency as people read it: "US$" for US dollars (never "USD"), "INR (₹)" for rupees, the code for anything else. */
+const curWord = (c) => (c === 'USD' ? 'US$' : c);
+/** The tenant's currency words frozen on this receipt; the old fixed words when the receipt predates 0.5.9. */
+export function wordsOf(v) {
+  const name = String(v?.words?.currency_name || 'Credits');
+  const unit = String(v?.words?.unit_label || 'credits');
+  // one of the unit: "1 credit" from "credits" (a plural that ends in s loses it; any other word is kept as is)
+  return { name, unit, one: unit.replace(/s$/i, '') || unit };
+}
 const DASH = '—';
 
 const group = (n, indian) => {
@@ -29,28 +44,28 @@ const rateText = (r, currency) => `${SYMBOL[currency] ?? currency} ${Math.trunc(
 
 const itemWord = (v) => String(v.brand.item_label || 'item').toLowerCase();
 const typeText = (v) => (v.invoice_type === 'indian' ? 'Indian (INR)' : 'Foreign currency');
-const currencyText = (v) => `${v.payment.currency} (${SYMBOL[v.payment.currency] ?? v.payment.currency})`;
+const currencyText = (v) => (v.payment.currency === 'USD' ? 'US$' : `${v.payment.currency} (${SYMBOL[v.payment.currency] ?? v.payment.currency})`);
 
 /** The exchange-rate sentence of a foreign invoice. Never invented: no rate on record says so. */
 export function fxLine(v) {
   if (!v.fx) return null;
   if (v.fx.flag || v.fx.inr_equiv_minor == null) return 'INR equivalent: not available. No usable exchange rate was on record when this receipt was made, so none is shown.';
-  return `INR equivalent ${money(v.fx.inr_equiv_minor, 'INR')} at 1 ${v.fx.currency} = ${rateText(v.fx.rate_x10000, 'INR')} (${v.fx.rate_source}, rate of ${fmtDate(v.fx.rate_date)}).`;
+  return `INR equivalent ${money(v.fx.inr_equiv_minor, 'INR')} at 1 ${curWord(v.fx.currency)} = ${rateText(v.fx.rate_x10000, 'INR')} (${v.fx.rate_source}, rate of ${fmtDate(v.fx.rate_date)}).`;
 }
 
 /** What the "In short" sentence says, as plain parts (shared by HTML and text). */
 function shortParts(v) {
-  const c = v.payment.currency, ind = c === 'INR', st = v.statement;
+  const c = v.payment.currency, ind = c === 'INR', st = v.statement, w = wordsOf(v);
   const paid = money(v.paid_minor, c);
   const bought = credits(st.purchased_credits, ind);
-  const sold = `you paid ${paid} through Razorpay to IT Services by Rajat Agarwal and received ${bought} credits.`;
+  const sold = `you paid ${paid} through Razorpay to IT Services by Rajat Agarwal and received ${bought} ${w.unit}.`;
   let used;
-  if (!st.applied.length) used = 'No credits have been used yet.';
+  if (!st.applied.length) used = `No ${w.unit} have been used yet.`;
   else if (st.applied.length === 1) {
     const a = st.applied[0];
-    used = `${credits(a.credits, ind)} credits (${money(a.value_minor, c)}) were used for ${itemWord(v)} ${a.item_id ?? a.mpc_txn_id}`;
-  } else used = `${credits(st.applied_credits, ind)} credits (${money(st.applied_value_minor, c)}) were used for ${st.applied.length} ${itemWord(v)}s`;
-  const left = st.applied.length ? `, and ${credits(st.closing_credits, ind)} credits are kept safely for you.` : ` ${credits(st.closing_credits, ind)} credits are kept safely for you.`;
+    used = `${credits(a.credits, ind)} ${w.unit} (${money(a.value_minor, c)}) were used for ${itemWord(v)} ${a.item_id ?? a.mpc_txn_id}`;
+  } else used = `${credits(st.applied_credits, ind)} ${w.unit} (${money(st.applied_value_minor, c)}) were used for ${st.applied.length} ${itemWord(v)}s`;
+  const left = st.applied.length ? `, and ${credits(st.closing_credits, ind)} ${w.unit} are kept safely for you.` : ` ${credits(st.closing_credits, ind)} ${w.unit} are kept safely for you.`;
   return { sold, used, left };
 }
 
@@ -78,7 +93,7 @@ const CSS = `
   .kv td:first-child { color: #6b6585; white-space: nowrap; padding-right: 8px; }
   .kv td:last-child { font-weight: 600; text-align: right; word-break: break-word; }
   h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: #7A1022; margin: 16px 0 6px; }
-  h2 .ic { display: inline-block; width: 18px; height: 18px; border-radius: 50%; background: #E23E57; color: #fff; font-size: 11px; line-height: 18px; text-align: center; margin-right: 6px; }
+  h2 .ic { display: inline-block; min-width: 18px; padding: 0 3px; height: 18px; border-radius: 9px; background: #E23E57; color: #fff; font-size: 11px; line-height: 18px; text-align: center; margin-right: 6px; }
   th { background: #1A1440; color: #fff; text-align: left; font-size: 11px; letter-spacing: .5px; padding: 7px 8px; }
   td { padding: 7px 8px; border-bottom: 1px solid #eee8db; vertical-align: top; }
   .r { text-align: right; white-space: nowrap; }
@@ -99,18 +114,18 @@ const CSS = `
 `;
 
 export function renderHtml(v, { mode = 'page', link = null } = {}) {
-  const c = v.payment.currency, ind = c === 'INR', b = v.brand, st = v.statement;
+  const c = v.payment.currency, ind = c === 'INR', b = v.brand, st = v.statement, w = wordsOf(v);
   const kv = (rows) => `<table class="kv">${rows.map(([k, val]) => `<tr><td>${esc(k)}</td><td>${esc(val)}</td></tr>`).join('')}</table>`;
   const itemRows = b.fields.map(([label, key]) => [label, v.item[key] ?? DASH]);
   const detailRows = [['Receipt no.', v.number], ['Receipt date', fmtDate(v.issued_at)], ['Order ref.', v.order_ref ?? DASH], ['Receipt type', typeText(v)], ['Currency', currencyText(v)]];
   if (v.fx) detailRows.push(['INR equivalent', v.fx.inr_equiv_minor == null ? 'not available' : money(v.fx.inr_equiv_minor, 'INR')]);
   const ledger = [
     `<tr><td>Opening balance</td><td class="r">${credits(st.opening_credits, ind)}</td><td class="r">${money(st.opening_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
-    `<tr><td>Credits purchased (this receipt)</td><td class="r">+ ${credits(st.purchased_credits, ind)}</td><td class="r">${money(st.purchased_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
-    ...st.applied.map((a) => `<tr><td>Credits applied to ${esc(itemWord(v))} <b>${esc(a.item_id ?? DASH)}</b>${a.item_name ? ` (${esc(a.item_name)})` : ''}
-      <div class="muted">${esc(b.item_label)} cost on purchase date: ${esc(money(a.value_minor, c))} = ${credits(a.credits, ind)} credits${a.item_date ? ` · ${esc(a.item_date)}` : ''}</div>
+    `<tr><td>${esc(w.name)} purchased (this receipt)</td><td class="r">+ ${credits(st.purchased_credits, ind)}</td><td class="r">${money(st.purchased_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
+    ...st.applied.map((a) => `<tr><td>${esc(w.name)} applied to ${esc(itemWord(v))} <b>${esc(a.item_id ?? DASH)}</b>${a.item_name ? ` (${esc(a.item_name)})` : ''}
+      <div class="muted">${esc(b.item_label)} cost on purchase date: ${esc(money(a.value_minor, c))} = ${credits(a.credits, ind)} ${esc(w.unit)}${a.item_date ? ` · ${esc(a.item_date)}` : ''}</div>
       <div class="muted">Credit transaction ID: <b>${esc(a.mpc_txn_id)}</b></div></td><td class="r">&minus; ${credits(a.credits, ind)}</td><td class="r">${money(a.value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`),
-    `<tr class="bal"><td>Closing balance (credits left)</td><td class="r">${credits(st.closing_credits, ind)}</td><td class="r">${money(st.closing_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
+    `<tr class="bal"><td>Closing balance (${esc(w.unit)} left)</td><td class="r">${credits(st.closing_credits, ind)}</td><td class="r">${money(st.closing_value_minor, c).replace(/^[^\d−]+/, '')}</td></tr>`,
   ].join('\n    ');
   const sp = shortParts(v);
   const fx = fxLine(v);
@@ -158,8 +173,8 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     <tr><th style="width:4%">#</th><th>Description</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Amount</th></tr>
     ${v.lines.map((l, i) => `<tr>
       <td>${i + 1}</td>
-      <td><b>Credits (${esc(l.credit_word)})</b>
-        <div class="muted">Pack of ${credits(l.credits, ind)} credits, bought for use on ${esc(b.name)}${b.usage === 'games' ? ' games' : ''}.</div></td>
+      <td><b>${esc(w.name)} (${esc(l.credit_word)})</b>
+        <div class="muted">Pack of ${credits(l.credits, ind)} ${esc(w.unit)}, bought for use on ${esc(b.name)}${b.usage === 'games' ? ' games' : ''}.</div></td>
       <td class="r">${l.qty} pack</td>
       <td class="r">${esc(money(l.unit_minor, c))}</td>
       <td class="r">${esc(money(l.amount_minor, c))}</td>
@@ -172,14 +187,15 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
     <tr><td>Amount paid</td><td class="r">${esc(money(v.paid_minor, c))}</td></tr>
     <tr class="due"><td>Balance due</td><td class="r">${esc(money(v.due_minor, c))}</td></tr>
   </table>
+  <div class="muted" style="text-align:right;margin-top:2px">${esc(GST_LINE)}</div>
 
-  <h2><span class="ic">&#9673;</span>Credit statement · Credits</h2>
+  <h2><span class="ic">&#9673;</span>Credit statement · ${esc(w.name)}</h2>
   <div class="muted" style="margin-bottom:5px">Values below are at the rate on the purchase date.</div>
   <table class="ledger">
-    <tr><th>Particulars</th><th class="r">Credits</th><th class="r">Value (${esc(sym)})</th></tr>
+    <tr><th>Particulars</th><th class="r">${esc(w.name)}</th><th class="r">Value (${esc(sym)})</th></tr>
     ${ledger}
   </table>
-  <div class="muted" style="margin-top:4px">Rate on purchase date: 1 credit = ${esc(rateText(st.rate_x10000, c))} (${esc(money(v.total_minor, c))} &divide; ${credits(st.purchased_credits, ind)} credits). Credits left stay in your account for ${esc(b.next_use)}.</div>
+  <div class="muted" style="margin-top:4px">Rate on purchase date: 1 ${esc(w.one)} = ${esc(rateText(st.rate_x10000, c))} (${esc(money(v.total_minor, c))} &divide; ${credits(st.purchased_credits, ind)} ${esc(w.unit)}). ${esc(w.name)} left stay in your account for ${esc(b.next_use)}.</div>
 
   <div class="note">
     <b>In short:</b> ${esc(sp.sold)} ${esc(sp.used)}${esc(sp.left)}
@@ -199,7 +215,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
 }
 
 export function renderText(v, { link = null } = {}) {
-  const c = v.payment.currency, ind = c === 'INR', b = v.brand, st = v.statement, sp = shortParts(v), fx = fxLine(v);
+  const c = v.payment.currency, ind = c === 'INR', b = v.brand, st = v.statement, sp = shortParts(v), fx = fxLine(v), w = wordsOf(v);
   const L = [];
   L.push(`${b.header}`, ...(b.tagline ? [b.tagline] : []), '', `RECEIPT · PAID IN FULL`, '');
   L.push('Receipt details', `  Receipt no.: ${v.number}`, `  Receipt date: ${fmtDate(v.issued_at)}`, `  Order ref.: ${v.order_ref ?? DASH}`, `  Receipt type: ${typeText(v)}`, `  Currency: ${currencyText(v)}`);
@@ -209,13 +225,13 @@ export function renderText(v, { link = null } = {}) {
   L.push('', 'Payment received', `  Paid on: ${fmtDate(v.payment.paid_at)}`, `  Payment made through: ${ind ? 'Razorpay (UPI / card / net banking)' : 'Razorpay'}`, '  Payee: IT Services by Rajat Agarwal', `  Razorpay transaction no.: ${v.payment.rzp_payment_id}`, `  Date: ${fmtDate(v.payment.paid_at)}`, `  Time (IST): ${fmtTime(v.payment.paid_at)}`, `  Amount: ${money(v.payment.amount_minor, c)}`);
   if (fx) L.push(`  ${fx}`);
   L.push('', 'What was sold');
-  for (const [i, l] of v.lines.entries()) L.push(`  ${i + 1}. Credits (${l.credit_word}) - Pack of ${credits(l.credits, ind)} credits, bought for use on ${b.name}${b.usage === 'games' ? ' games' : ''}.`, `     Qty: ${l.qty} pack   Unit price: ${money(l.unit_minor, c)}   Amount: ${money(l.amount_minor, c)}`);
-  L.push(`  Sub-total: ${money(v.subtotal_minor, c)}`, `  Discount: ${money(v.discount_minor, c)}`, `  Total: ${money(v.total_minor, c)}`, `  Amount paid: ${money(v.paid_minor, c)}`, `  Balance due: ${money(v.due_minor, c)}`);
-  L.push('', 'Credit statement - Credits', 'Values below are at the rate on the purchase date.');
-  L.push(`  Opening balance: ${credits(st.opening_credits, ind)} credits = ${money(st.opening_value_minor, c)}`, `  Credits purchased (this receipt): + ${credits(st.purchased_credits, ind)} credits = ${money(st.purchased_value_minor, c)}`);
-  for (const a of st.applied) L.push(`  Credits applied to ${itemWord(v)} ${a.item_id ?? DASH}${a.item_name ? ` (${a.item_name})` : ''}: − ${credits(a.credits, ind)} credits = ${money(a.value_minor, c)}`, `     Credit transaction ID: ${a.mpc_txn_id}`);
-  L.push(`  Closing balance (credits left): ${credits(st.closing_credits, ind)} credits = ${money(st.closing_value_minor, c)}`);
-  L.push(`  Rate on purchase date: 1 credit = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} credits). Credits left stay in your account for ${b.next_use}.`);
+  for (const [i, l] of v.lines.entries()) L.push(`  ${i + 1}. ${w.name} (${l.credit_word}) - Pack of ${credits(l.credits, ind)} ${w.unit}, bought for use on ${b.name}${b.usage === 'games' ? ' games' : ''}.`, `     Qty: ${l.qty} pack   Unit price: ${money(l.unit_minor, c)}   Amount: ${money(l.amount_minor, c)}`);
+  L.push(`  Sub-total: ${money(v.subtotal_minor, c)}`, `  Discount: ${money(v.discount_minor, c)}`, `  Total: ${money(v.total_minor, c)}`, `  Amount paid: ${money(v.paid_minor, c)}`, `  Balance due: ${money(v.due_minor, c)}`, `  ${GST_LINE}`);
+  L.push('', `Credit statement - ${w.name}`, 'Values below are at the rate on the purchase date.');
+  L.push(`  Opening balance: ${credits(st.opening_credits, ind)} ${w.unit} = ${money(st.opening_value_minor, c)}`, `  ${w.name} purchased (this receipt): + ${credits(st.purchased_credits, ind)} ${w.unit} = ${money(st.purchased_value_minor, c)}`);
+  for (const a of st.applied) L.push(`  ${w.name} applied to ${itemWord(v)} ${a.item_id ?? DASH}${a.item_name ? ` (${a.item_name})` : ''}: − ${credits(a.credits, ind)} ${w.unit} = ${money(a.value_minor, c)}`, `     Credit transaction ID: ${a.mpc_txn_id}`);
+  L.push(`  Closing balance (${w.unit} left): ${credits(st.closing_credits, ind)} ${w.unit} = ${money(st.closing_value_minor, c)}`);
+  L.push(`  Rate on purchase date: 1 ${w.one} = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} ${w.unit}). ${w.name} left stay in your account for ${b.next_use}.`);
   L.push('', `In short: ${sp.sold} ${sp.used}${sp.left}`);
   if (link) L.push('', `Open or print this receipt online: ${link}`);
   L.push('', '-----', `${b.header} is a brand owned by IT SERVICES BY RAJAT AGARWAL`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');

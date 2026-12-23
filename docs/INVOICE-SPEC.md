@@ -26,7 +26,7 @@ Owner orders, 4 Dec 2026 (quoted):
    - to the **product / console** by API (signed webhook + a pull endpoint), so the product shows it in its billing page and the user's account;
    - to the **user by e-mail, from that product's own brand mailbox** (section 2), HTML + plain text + PDF, with a signed view/print link.
 5. When credits are applied to a game / item, Moneypenny creates the **Credit transaction ID** for it (section 3; printed as "Credit transaction ID", src/invoice/render.js:112) and the product receives it with the apply result; it appears on the credit statement and in the product's billing page.
-6. Refund or wrong charge → separate **credit note** pointing to the invoice; an invoice is never edited or deleted. Billing data is kept for ever (retention rule).
+6. Refund or wrong charge → separate **credit note** pointing to the invoice; an invoice is never edited or deleted. Payer and invoice records are kept as the law requires and are never auto-deleted (owner answer A on D-15, 23 Dec 2026; the database refuses a delete, migrations/0006_invoices.sql:45-46).
 
 Legal seller on every invoice: **IT SERVICES BY RAJAT AGARWAL** (the one payee). The product brand is "a brand owned by IT SERVICES BY RAJAT AGARWAL".
 
@@ -52,9 +52,9 @@ Each row also holds: logo file, tagline, default currency hint. Codes come from 
 
 ## 4. Indian and foreign currency (PROPOSED in 0.5.8: owner and CA approval not yet recorded)
 - Type is fixed by the **payment currency only**: INR → Indian series; any other (e.g. USD for Bingo USA, HOA USA) → foreign series.
-- Foreign invoices show amounts in that currency with its symbol, plus an **INR equivalent** and the exchange rate used (named source and date). If the rate is not available, store empty and flag it — never invent one.
+- Foreign invoices show amounts in that currency with its symbol (US$ for US dollars, never "USD" and never a bare dollar sign; src/invoice/render.js SYMBOL), plus an **INR equivalent** and the exchange rate used (named source and date). If the rate is not available, store empty and flag it — never invent one.
 - Proposed, not approved: the receipt details box says "Receipt type: Indian (INR)" or "Foreign currency" (src/invoice/render.js:105; test/invoice.test.js:140-141). Owner and CA approval of this classification is not recorded. Reports and exports list the two series separately, never mixed.
-- **Tax lines:** none. The owner is not GST-registered (src/invoice/render.js:6, an owner statement, not checked in code). A GST line needs a new owner decision first; the title would then change to "Tax Invoice" (not in the receipt today).
+- **Tax line (owner answer A on D-18, 23 Dec 2026):** every invoice prints exactly "GST is not applicable", once, after Balance due (src/invoice/render.js GST_LINE; page, e-mail and text). No other tax wording, no GSTIN, no rate, no "Tax Invoice" title. Tests: test/invoice.test.js (the D-18 A test and the 7-product test), test/payer-wording.test.js.
 
 ## 5. Layout (same for every product)
 Header (brand logo + name, RECEIPT, PAID IN FULL; src/invoice/render.js:133) → Receipt details (render.js:137) → Billed to (name, e-mail, account ID; no postal address) → Item box (per product table) → Payment received (paid on, made through Razorpay, payee IT Services by Rajat Agarwal, Razorpay transaction no., date, time IST, amount) → What was sold (qty, unit price, amount, Sub-total, Discount, Total, Amount paid, Balance due) → Credit statement · Credits (src/invoice/render.js:176; opening, purchased, applied to item with its credit transaction ID (render.js:112), closing, rate line) → "In short" sentence → Footer ("<BRAND> is a brand owned by IT SERVICES BY RAJAT AGARWAL", website, brand mailbox, India, १३९, "This receipt is issued after payment is received and is made by computer (render.js:191).").
