@@ -1,9 +1,11 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: scanned payer outputs (receipts in USD and INR, e-mails, balance, quote, health, conversion errors) must not show the product word, GSTIN, GST, the word tax, or "tax invoice".
+// Project: MONEYPENNY | Version: 0.5.9 | Change ID: CHG-MNP-20261223-WO16 | Date: 2026-12-23 | Purpose: scanned payer outputs (receipts in USD and INR, e-mails, balance, quote, health, conversion errors) must not show the product word, GSTIN, GST, the word tax, or "tax invoice"; the one allowed tax line is "GST is not applicable" on receipts (D-18 A).
 // Run: node --test test/payer-wording.test.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, event, DAY } from './helpers.js';
 import { renderHtml, renderText, emailSubject } from '../src/invoice/render.js';
+// The one tax line the owner chose (D-18 answer A, 23 Dec 2026): allowed on receipts, exactly these words.
+const GST_LINE = 'GST is not applicable';
 import { renderBalance } from '../packages/widget/index.js';
 
 // The words a payer must never see in the scanned outputs, matched without regard to case.
@@ -48,11 +50,14 @@ test('the scanned receipt (USD and INR), e-mail, balance, quote and health outpu
   outputs['status (health json)'] = health;
 
   // The receipt e-mail prints the signed view link, which carries the public host (src/api.js:144 default; live wiring,
-  // renaming it is an owner decision). That one host is taken out before the scan. Nothing else is taken out.
+  // renaming it is an owner decision). That one host is taken out before the scan. The receipts also carry the one tax line the owner
+  // chose (D-18 answer A, 23 Dec 2026): exactly "GST is not applicable". That exact sentence is taken out too; nothing else is taken out,
+  // so a GSTIN, a GST rate or any other GST wording is still caught.
   const linkHost = new URL(usd.view_url).host;
   for (const [name, out] of Object.entries(outputs)) {
-    assert.ok(!FORBIDDEN.test(out.split(linkHost).join('<link-host>')), `${name}: forbidden word found`);
+    assert.ok(!FORBIDDEN.test(out.split(linkHost).join('<link-host>').split(GST_LINE).join('<gst-line>')), `${name}: forbidden word found`);
   }
+  for (const name of Object.keys(outputs).filter((k) => / receipt page | e-mail body /.test(k))) assert.ok(outputs[name].includes(GST_LINE), `${name}: the GST line`);
 
   // the scan must look at real output, not at empty strings: the new wording is present where it should be
   assert.match(outputs['USD receipt page (view link)'], /<title>Receipt /);
