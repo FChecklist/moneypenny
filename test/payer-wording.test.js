@@ -55,7 +55,7 @@ test('the scanned receipt (USD and INR), e-mail, balance, quote and health outpu
   // so a GSTIN, a GST rate or any other GST wording is still caught.
   const linkHost = new URL(usd.view_url).host;
   for (const [name, out] of Object.entries(outputs)) {
-    assert.ok(!FORBIDDEN.test(out.split(linkHost).join('<link-host>').split(GST_LINE).join('<gst-line>')), `${name}: forbidden word found`);
+    assert.ok(!FORBIDDEN.test(out.split(linkHost).join('<link-host>').split(GST_LINE).join('<owner-line>')), `${name}: forbidden word found`);
   }
   for (const name of Object.keys(outputs).filter((k) => / receipt page | e-mail body /.test(k))) assert.ok(outputs[name].includes(GST_LINE), `${name}: the GST line`);
 
