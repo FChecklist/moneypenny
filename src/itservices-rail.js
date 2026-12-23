@@ -1,3 +1,4 @@
+// Project: MONEYPENNY | Version: 0.5.9 | Change ID: CHG-MNP-20261223-WO16 | Date: 2026-12-23 | Purpose: IT Services rail adapter; a 409 "in_progress" is a wait, not a refusal (AUD-XCH-01).
 import { unconfiguredRail } from './rail.js';
 
 // The rail adapter for IT SERVICES BY RAJAT AGARWAL (central payment service). Only Moneypenny calls it.
@@ -11,10 +12,14 @@ import { unconfiguredRail } from './rail.js';
 //   request   header x-site-key: <site key>; body { site, payment_ref (our order id), mp_order_ref, credits, amount_minor, currency: "INR", payer_email, game_id? }
 //   IT Services answers 401 for an unknown site or wrong key, 400 for credits not on its own price list or an amount that is not that pack's price (INR only),
 //   409 for a payment_ref reused for a different order, 503 when Razorpay is not configured there. It never trusts our amount: it holds its own list.
+//   409 with the body exactly {"error":"in_progress"} (IT Services 0.3.3, credit-order.js) means another call is still opening the order for the
+//   same payment_ref. That is a wait, not a refusal: the order is tried again later and IT Services then returns the order it recorded (AUD-XCH-01).
 //   After a capture it calls us back (signed with the purchase key) at POST /v1/game_pay/payment_confirmed with { order_id, payment_ref, paid_minor, currency, payer_email }.
 const HEALTH_TTL_MS = 30_000; // /health is open to anyone: it must not become a way to hammer IT Services
 const HEALTH_TIMEOUT_MS = 3_000;
 const PERMANENT = new Set([400, 401, 403, 404, 409, 422]); // asking again will not change the answer; a person fixes the cause (the order goes to the dead letters at once)
+// IT Services' answer while another call holds the claim on the same payment_ref (its credit-order.js: 409 {"error":"in_progress"}). Matched exactly.
+export const inProgress = (status, data) => status === 409 && data?.error === 'in_progress';
 
 export function itServicesRail({ baseUrl, site, siteKey, fetchImpl = fetch, name = 'IT Services by Rajat Agarwal', now = Date.now }) {
   if (!baseUrl || !site || !siteKey) throw new Error('itServicesRail needs baseUrl, site and siteKey');
@@ -22,7 +27,10 @@ export function itServicesRail({ baseUrl, site, siteKey, fetchImpl = fetch, name
   const fail = (status, data) => {
     const e = new Error(String(data?.error ?? `status ${status}`).slice(0, 80));
     e.code = `its_${status}`;
-    e.permanent = PERMANENT.has(status);
+    // a permanent answer sends the order to the dead letters at once (src/gate.js processRail). The one 409 that is NOT permanent is
+    // "in_progress": the same order is being opened by another call, so asking again later gets it. Any other 409 (a payment_ref used
+    // for a different order) stays permanent.
+    e.permanent = PERMANENT.has(status) && !inProgress(status, data);
     return e;
   };
   const call = async (path, body) => {
