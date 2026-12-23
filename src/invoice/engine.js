@@ -1,4 +1,4 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: invoice engine (numbering, snapshot, credit transaction IDs); new snapshots name the credits Credits.
+// Project: MONEYPENNY | Version: 0.5.9 | Change ID: CHG-MNP-20261223-WO16 | Date: 2026-12-23 | Purpose: invoice engine (numbering, snapshot, credit transaction IDs); new snapshots freeze the tenant's currency words (AUD-MNP-01).
 // The one invoice engine (docs/INVOICE-SPEC.md). Everything here is per payment and per applied item, never per product:
 // a product only differs by its row in products.js.
 //
@@ -113,7 +113,10 @@ export async function issueInvoice(ctx, p) {
     buyer: { name: meta.name ?? null, email: p.account.email_norm, account_ref: meta.ref ?? `MNP-${p.account.id.replace(/^acc_/, '').slice(0, 8)}`, account_id: p.account.id },
     item: meta.item ?? {},
     payment: { rzp_payment_id: meta.rzp_payment_id ?? p.paymentRef, paid_at: paidAt, currency: p.currency, amount_minor: total },
-    lines: [{ description: 'Credits', credit_word: row.credit_word, credits: p.credits, qty: 1, unit_minor: total, amount_minor: total }],
+    // the tenant's own currency words (settings currency_name and unit_label), frozen now so the receipt never changes later;
+    // the receipt prints them instead of a fixed "Credits" (AUD-MNP-01), the same words the balance, widget and quote show
+    words: { currency_name: s.currency_name, unit_label: s.unit_label },
+    lines: [{ description: s.currency_name, credit_word: row.credit_word, credits: p.credits, qty: 1, unit_minor: total, amount_minor: total }],
     subtotal_minor: total, discount_minor: 0, total_minor: total, paid_minor: total, due_minor: 0,
     statement: { opening_credits: p.openingCredits, purchased_credits: p.credits, rate_x10000: mulDiv(total, 100, p.credits) },
     fx: series === 'IN' ? null : await fxFacts(ctx, s, p.currency, total),

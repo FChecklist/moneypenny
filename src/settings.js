@@ -1,4 +1,4 @@
-// Project: MONEYPENNY | Version: 0.5.8 | Change ID: unverified (W2) | Date: 2026-12-20 | Purpose: tenant defaults and money text helpers (US$ from whole cents, rupees, credits).
+// Project: MONEYPENNY | Version: 0.5.9 | Change ID: CHG-MNP-20261223-WO16 | Date: 2026-12-23 | Purpose: tenant defaults and money text helpers (US$ from whole cents, rupees, credits); receipts use currency_name and unit_label (AUD-MNP-01).
 // Every rule is a per-tenant setting stored in the database. DEFAULTS below is only
 // the starting template copied to a new tenant; the engine reads the database.
 import { ApiError } from './util.js';
@@ -7,8 +7,8 @@ import { currentRate } from './fx.js';
 
 export const SCHEMA = {
   product_name: { type: 'str', def: 'Corporate Credits', doc: 'Product name. No payer output in this repo reads it; default only.' },
-  currency_name: { type: 'str', def: 'Credits', doc: 'Name of the currency shown to people (a tenant can rename it).' },
-  unit_label: { type: 'str', def: 'credits', doc: 'Word used after a number (lower case).' },
+  currency_name: { type: 'str', def: 'Credits', doc: 'Name of the currency shown to people (a tenant can rename it): balance, widget, quote, and receipts issued from 0.5.9 on (frozen on each receipt when it is issued).' },
+  unit_label: { type: 'str', def: 'credits', doc: 'Word used after a number (lower case), also on receipts issued from 0.5.9 on.' },
   unit_symbol: { type: 'str', def: 'coin', doc: "Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign." },
   terms_url: { type: 'url', def: null, doc: 'Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance.' },
   credits_per_usd: { type: 'int', def: 100, min: 1, max: 100000, doc: 'Credits per US$1 (100 = one credit is one cent).' },

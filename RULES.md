@@ -8,8 +8,8 @@ Change them with `PUT /v1/admin/settings` or the local admin page. Every change 
 | Setting | Starting value | Meaning |
 |---|---|---|
 | `product_name` | `"Corporate Credits"` | Product name. No payer output in this repo reads it; default only. |
-| `currency_name` | `"Credits"` | Name of the currency shown to people (a tenant can rename it). |
-| `unit_label` | `"credits"` | Word used after a number (lower case). |
+| `currency_name` | `"Credits"` | Name of the currency shown to people (a tenant can rename it): balance, widget, quote, and receipts issued from 0.5.9 on (frozen on each receipt when it is issued). |
+| `unit_label` | `"credits"` | Word used after a number (lower case), also on receipts issued from 0.5.9 on. |
 | `unit_symbol` | `"coin"` | Symbol. 'coin' shows the built-in coin icon; any other text is shown as is. Never a bare dollar sign. |
 | `terms_url` | `null` | Link to the terms (an artificial in-product currency for these websites only). Shown next to the balance. |
 | `credits_per_usd` | `100` | Credits per US$1 (100 = one credit is one cent). |
