@@ -1,5 +1,9 @@
 # Changelog
 
+## Docs only - 2026-12-26 (AUD-MNP-03, AUD-MNP-04; no version change, nothing deployed)
+- Correction to the round 7 test record below: CI on commit 27eeccd ran 491 tests, 491 pass, 0 fail, in both modes (runs 50616616928 and 50497594959). The "489 pass, 2 fail" line is kept as the local measurement of 19 Dec 2026.
+- docs/GO-LIVE-PAID-PATH.md: `MNP_BASE_URL` now names the workers.dev address (as section 10 and wrangler.toml already say), and two out-of-date statements in section 9 (off-switch setting, cron triggers) now match the code. No code, setting, price or payment flow changed.
+
 ## 0.5.9 - 2026-12-23 (WO-16: GST line, US$, tenant currency words, IT Services 409 in_progress; NOT deployed)
 Plain words: every receipt now says "GST is not applicable" once, US dollar amounts read "US$", a receipt uses the tenant's own name for its credits, and a busy answer from IT Services no longer fails a payment order. Change ID CHG-MNP-20261223-WO16. Point IDs: AUD-MNP-01, AUD-XCH-01, REG-S0236, REG-S0500, REG-S0533, REG-S1215, REG-S1725, REG-S0294. Owner answers A on D-02, D-15 and D-18 (23 Dec 2026). Not deployed; no switch, price, payment flow or secret changed.
 - GST line (D-18 A; REG-S0236, S0500, S0533, S1215, S1725): src/invoice/render.js prints exactly "GST is not applicable" (GST_LINE) once on the receipt page, the e-mail HTML and the text, after "Balance due". No other GST wording. docs/INVOICE-SPEC.md section 4 and docs/INVOICE-API.md say so; OWNER-DECISIONS.md records the answer. Receipts already issued get the line too when they are next viewed (they are rendered from the stored row on each request); the stored rows are not changed.
