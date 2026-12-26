@@ -38,7 +38,7 @@ The Worker uses the real rail only when `ITS_BASE_URL`, `ITS_SITE` and `ITS_SITE
 
 | Name | Kind | What it is | Must match |
 |---|---|---|---|
-| `MNP_BASE_URL` | secret/variable | Moneypenny address: `https://moneypenny.corporatetambola.com` | the Worker's custom domain |
+| `MNP_BASE_URL` | secret/variable | Moneypenny server address: `https://moneypenny.raajat-agarwal.workers.dev` (not the custom domain, see section 10) | the Worker's workers.dev address |
 | `MNP_KEY_ID` | secret | id of Moneypenny's `purchase` key (`x-mnp-key`) | the `key_id` returned when the purchase key was issued |
 | `MNP_KEY_SECRET` | secret | the secret of that purchase key | the `secret` returned with that `key_id` (shown once) |
 | `CREDIT_PACKS` | variable | the price list: credits -> amount in paise, INR. Unset = Moneypenny's eight live packs (built into IT Services). A JSON error refuses every order | Moneypenny tenant setting `inr_packs`, pack for pack, price for price |
@@ -69,7 +69,7 @@ Issue the site key (the key never goes into a file, a ticket or the chat):
 Issue Moneypenny's purchase key (the call-back key):
 1. `MNP_MASTER_SECRET=... node scripts/setup.js https://moneypenny.corporatetambola.com '{"action":"issue_key","scope":"purchase","label":"IT Services call-back"}'` (the master secret is read from your environment and is not printed).
 2. The answer holds `key_id` and `secret` once. Pipe each straight into `wrangler pages secret put MNP_KEY_ID` and `MNP_KEY_SECRET --project-name itservices-rajat-agarwal`. Do not keep the answer.
-3. Also set `MNP_BASE_URL` on the Pages project.
+3. Also set `MNP_BASE_URL` on the Pages project (`https://moneypenny.raajat-agarwal.workers.dev`, section 10).
 Rotate: issue a new purchase key, set the two Pages secrets, deploy IT Services again, then revoke the old key with `{"action":"revoke_key","key_id":"..."}`.
 
 ## 4. What must be true before the first real payment
@@ -92,7 +92,7 @@ IT Services 0.2.2 is already live. The Moneypenny Worker that is live today has 
 3. Deploy Moneypenny 0.4.1: `node scripts/gen-migrations.js` (already in the commit), then `wrangler deploy` (if the routes step fails with a token error, promote with `wrangler versions deploy <new>@100% --name moneypenny`). No Vercel. Migrations apply on the first request: `0005_game_pay.sql` and `0006_invoices.sql` add tables and columns only. Nothing is paid yet: `GET /health` answers `rail.ok:false` (no `ITS_*`), which is correct at this point.
 4. Check Moneypenny is healthy and still dark: `/health` has `db:true`, `rail.ok:false`.
 5. Before connecting the rail: set `MNP_STATUS_URL` (the Hub status file) as a Worker variable and delete the `MNP_STATUS_OPTIONAL = "1"` line from `wrangler.toml` (its own comment says to do this before a rail is connected), then deploy again. Without a switch configured, changes stay shut (fail closed), so do not skip this.
-6. Issue the Moneypenny purchase key and set `MNP_BASE_URL`, `MNP_KEY_ID`, `MNP_KEY_SECRET` on IT Services (section 3), then redeploy IT Services so the Pages secrets apply. Check: `credit-outbox-run` with the reconcile key answers 200, not 503.
+6. Issue the Moneypenny purchase key and set `MNP_BASE_URL`, `MNP_KEY_ID`, `MNP_KEY_SECRET` on IT Services (section 3; the address is in section 10), then redeploy IT Services so the Pages secrets apply. Check: `credit-outbox-run` with the reconcile key answers 200, not 503.
 7. Set `inr_packs`, the price list and the rate on Moneypenny (section 4).
 8. Issue the site key and set `ITS_BASE_URL`, `ITS_SITE`, `ITS_SITE_KEY` on the Worker (section 3, step 2), then `wrangler deploy` again (secrets and variables apply on the next version). Check `/health`: `rail.ok:true` only if IT Services answered its ping AND accepted the key.
 9. Hook the scheduler to `POST {IT Services}/api/pay/credit-outbox-run` every 30 minutes with `x-reconcile-key`, and to `POST /v1/admin/sweep` on Moneypenny (admin key) every few minutes (retries orders IT Services could not take yet and pays games whose credits arrived). Watch for the 503 `credit_push_dead` alert.
@@ -142,8 +142,8 @@ Not checked anywhere until the owner's test: the real Razorpay capture, the real
 1. The brief of 4 Dec said IT Services calls `/v1/rail/confirm` with `paid_at`. The LIVE IT Services (`functions/_mnp.js`) calls `/v1/game_pay/payment_confirmed` and sends no `paid_at`. Moneypenny accepts both routes. Nothing needs changing for the chain to work.
 2. IT Services refuses USD packs. Moneypenny sends INR only for this rail (a USD order fails at once, with a clear dead letter). If USD sales are wanted, IT Services needs a USD price list first.
 3. If the owner wants the invoice dated by the Razorpay capture time, IT Services should add `paid_at` (epoch milliseconds, `payment.captured_ms`) to the call-back body in `functions/_mnp.js`. Moneypenny already uses it when it is sent.
-4. `wrangler.toml` still has `MNP_STATUS_OPTIONAL = "1"`. Step 5 of section 5 removes it.
-5. No cron trigger is configured in `wrangler.toml` for Moneypenny. `scheduled()` only sends invoices. The order retry and the game sweep run through `POST /v1/admin/sweep` (step 9).
+4. `wrangler.toml` no longer has `MNP_STATUS_OPTIONAL`; `MNP_STATUS_URL` is set there. The removal in step 5 of section 5 is already done in the code.
+5. `wrangler.toml` has two cron triggers: every 5 minutes (game notices, settle sweep and, when `RECONCILE_KEY` is set on the Worker, the IT Services credit sweep) and every 6 hours (exchange rate). See `src/scheduled.js`. Whether the live Worker has these triggers is not checked here.
 6. Owner ruling 5 Dec 2026 (0.4.2): a cancelled, fully paid game gives its credits back as Moneypenny games credits valid to 23:59:59.999 IST on day 365 from the cancellation date (setting `returned_expiry_days`, 365). The console calls `POST /v1/refund` `{type:"order", hold_id}` with the product key right after it sees the cancel; an unpaid or partly paid order (hold not captured) gets 409 `hold_not_captured` and nothing. Bought credits still end at the exact millisecond 365 days after purchase, not at end of day: owner to decide if that should also move to end of day IST.
 
 ## 10. Deploying a later version (from 0.4.2 on)
