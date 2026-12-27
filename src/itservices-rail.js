@@ -8,9 +8,9 @@ import { unconfiguredRail } from './rail.js';
 // The site key is a secret held by Moneypenny alone (a Worker secret). Nothing here runs unless the settings are present.
 // `fetchImpl` is injectable so tests use a stand-in; no live call is made by any test.
 //
-// The contract is the LIVE IT Services 0.2.2 (functions/api/pay/credit-order.js, credit-verify.js, _mnp.js):
-//   request   header x-site-key: <site key>; body { site, payment_ref (our order id), mp_order_ref, credits, amount_minor, currency: "INR", payer_email, game_id? }
-//   IT Services answers 401 for an unknown site or wrong key, 400 for credits not on its own price list or an amount that is not that pack's price (INR only),
+// The contract with IT Services (functions/api/pay/credit-order.js, credit-verify.js, _mnp.js). It sells packs in INR and, from 0.3.0, in US$:
+//   request   header x-site-key: <site key>; body { site, payment_ref (our order id), mp_order_ref, credits, amount_minor, currency: "INR" or "USD", payer_email, game_id? }
+//   IT Services answers 401 for an unknown site or wrong key, 400 for credits not on its own price list or an amount that is not that pack's price in that currency,
 //   409 for a payment_ref reused for a different order, 503 when Razorpay is not configured there. It never trusts our amount: it holds its own list.
 //   409 with the body exactly {"error":"in_progress"} (IT Services 0.3.3, credit-order.js) means another call is still opening the order for the
 //   same payment_ref. That is a wait, not a refusal: the order is tried again later and IT Services then returns the order it recorded (AUD-XCH-01).

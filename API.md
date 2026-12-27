@@ -27,7 +27,7 @@ This service knows only tenants, accounts, credits, buckets, rules and holds. An
 
 ## The flow
 
-1. IT Services sells credits. After it verifies the payment, its server calls `POST /v1/credit_purchase` with the payment id (purchase key).
+1. IT Services sells credits. For an order this service opened through it, its server calls `POST /v1/game_pay/payment_confirmed` after the payment is captured (purchase key). `POST /v1/credit_purchase` is for a verified payment that has no order here.
 2. A product page shows the balance: the product's server calls `GET /v1/balance` (read key). People never visit this service.
 3. To pay: the product calls `reserve`, takes the cash due through IT Services, then `capture` (or `release`).
 

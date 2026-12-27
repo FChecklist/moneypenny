@@ -34,4 +34,6 @@ tag = "v1"
 new_sqlite_classes = ["MoneypennyDO"]
 
 # MNP_MASTER_SECRET is a secret: set it with `wrangler secret put` later, never in this file.
+# Also secrets, names only: ITS_SITE_KEY (without it the payment rail stays off) and RECONCILE_KEY (without it the 5-minute cron
+# skips the IT Services delivery call and reports not_configured). RESEND_API_KEY is for invoice e-mails.
 # MNP_STATUS_URL: the Hub status.json address (plain variable). MNP_STATUS_OPTIONAL=1 only if a global switch is deliberately not used.
