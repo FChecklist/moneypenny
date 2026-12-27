@@ -14,8 +14,8 @@ Nothing here has been run. Moneypenny 0.4.1 is not deployed until the audit pass
 | Moneypenny -> IT Services | `GET {ITS_BASE_URL}/api/pay/ping`, then an order for 0 credits that is refused after the key check (only for `/health`; nothing is created) | site key |
 | IT Services -> Moneypenny | `POST {MNP_BASE_URL}/v1/game_pay/payment_confirmed` after Razorpay captured (and every 30 minutes for any it missed) | purchase key: headers `x-mnp-key`, `x-mnp-timestamp`, `x-mnp-nonce`, `x-mnp-signature`, `idempotency-key` |
 
-Body of the order request (live IT Services 0.2.2 rules): `{ site, payment_ref, mp_order_ref, credits, amount_minor, currency: "INR", payer_email, game_id }`.
-IT Services does not trust our amount. It holds its own price list and answers 400 for credits that are not on it, for any currency but INR, or for an amount that is not that pack's price. It answers 401 for an unknown site, an inactive site or a wrong key.
+Body of the order request: `{ site, payment_ref, mp_order_ref, credits, amount_minor, currency: "INR" or "USD", payer_email, game_id }` (US$ from IT Services 0.3.0).
+IT Services does not trust our amount. It holds its own price list and answers 400 for credits that are not on it, or for an amount that is not that pack's price in that currency. It answers 401 for an unknown site, an inactive site or a wrong key.
 The call-back body is `{ order_id (our order id), payment_ref (the Razorpay payment id), paid_minor, currency, payer_email }`. `/v1/rail/confirm` (same purchase key) also exists and accepts `paid_at`; the live IT Services does not send `paid_at` today, so an invoice is dated when Moneypenny receives the call-back (see section 9, item 3).
 
 ## 2. Secret and variable names, and which must match which
@@ -27,6 +27,7 @@ The call-back body is `{ order_id (our order id), payment_ref (the Razorpay paym
 | `MNP_MASTER_SECRET` | secret | signs and derives every Moneypenny key. 32+ characters. Already set on the live Worker; never change it (every issued key would stop working) | nothing else; keep it only here and in the owner's safe |
 | `ITS_BASE_URL` | variable | IT Services address: the Pages project `itservices-rajat-agarwal` | the live Pages address of IT Services |
 | `ITS_SITE` | variable | the site code Moneypenny is registered under on IT Services: `moneypenny.corporatetambola.com` (exactly) | `site.host` row in the IT Services database and `MNP_HOST` in IT Services code |
+| `RECONCILE_KEY` | secret | lets the 5-minute cron ask IT Services to deliver payments it has not delivered yet; unset means that call is skipped (`not_configured`) | the `RECONCILE_KEY` on IT Services |
 | `ITS_SITE_KEY` | secret | the key Moneypenny shows IT Services (`x-site-key`) | IT Services stores only its sha256 in `site.key_hash` for that host |
 | `MNP_STATUS_URL` | variable | the Hub `status.json` (the global off-switch) | the Hub. Set it, and delete `MNP_STATUS_OPTIONAL` from `wrangler.toml`, before real money moves (see section 5, step 5) |
 | `MNP_PUBLIC_URL` | variable | public address used in invoice view links | the Worker's own custom domain |

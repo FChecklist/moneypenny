@@ -1,6 +1,6 @@
 # Moneypenny: state and handover (17 Nov 2026)
 
-> Status line added 7 Dec 2026 (docs only). The text below is the 17 Nov 2026 Phase 0 handover and is history. LIVE now: 0.5.4, Worker version 6e7d502f-af13-4870-a976-3b531c6855d8 (rollback 643d82f3-af8c-4e86-b382-ba18d988be60 = 0.5.3), commit ab16b62, master head eb7af87. See CHANGELOG.md for the per-version live status.
+> Status line added 7 Dec 2026 (docs only). The text below is the 17 Nov 2026 Phase 0 handover and is history. LIVE on 7 Dec 2026 (check CHANGELOG.md and /health for today): 0.5.4, Worker version 6e7d502f-af13-4870-a976-3b531c6855d8 (rollback 643d82f3-af8c-4e86-b382-ba18d988be60 = 0.5.3), commit ab16b62, master head eb7af87. See CHANGELOG.md for the per-version live status.
 
 **One line:** Phase 0 is built and tested locally. Nothing is deployed, pushed or registered. Audit 5 (independent) was running when this was written; the final verdict is below once it is in.
 

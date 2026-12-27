@@ -1,5 +1,8 @@
 # Changelog
 
+## Docs and comments only - 2026-12-28 (MNP-05, MNP-13; no version change, nothing deployed)
+- API.md names the payment call-back route IT Services uses; comments and the go-live note say INR or US$; `RECONCILE_KEY` and `ITS_SITE_KEY` are listed beside the Worker settings; STATE.md dates its "live" line.
+
 ## Unreleased - 2026-12-27 (REG-S1166: two follow-ups from pull request 7; NOT deployed)
 - `price_note_en` is built from the tenant setting `rate_lock_minutes` (`src/gate.js`). With the default 120 the text is unchanged.
 - Added the missing test: an INR quote works while the rate state is `fallback`.

@@ -83,7 +83,7 @@ export function createWallet({ mnp, games = {}, store = memoryStore(), now = Dat
   /** Step 1 of a buy: create the Moneypenny order for a listed pack. Payment is taken by IT Services (Razorpay). */
   async function startBuy({ email, credits, currency = 'INR', buyId }) {
     if (!email || typeof buyId !== 'string' || !ID.test(buyId) || !Number.isSafeInteger(credits) || credits <= 0) return fail('bad_request');
-    if (!currencies.includes(currency)) return fail('currency_not_offered'); // USD packs are an open owner decision
+    if (!currencies.includes(currency)) return fail('currency_not_offered'); // only the currencies given to createWallet are offered (default INR)
     const q = await mnp.get(`/v1/quote?credits=${credits}`);
     if (q.status !== 200 || q.body.inr_fixed !== true) return fail('not_a_pack'); // sell listed packs only
     const orderRef = `BUY-${short(email)}-${credits}-${currency}-${buyId}`; // person, pack and currency are all in the id
