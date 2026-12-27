@@ -59,7 +59,11 @@ export function priceMinor(s, cur, credits) {
 }
 
 /** Fields every price answer carries: where the rate came from, how long an order keeps it. Attribution only for a real source. */
-export const PRICE_NOTE_EN = 'Price held for 2 hours. After that, credits may differ.';
+// The note follows the tenant's rate_lock_minutes setting (PR 7 follow-up, REG-S1166), so it never promises a different time than the order gets.
+export function priceNote(minutes) {
+  const [n, unit] = minutes % 60 === 0 ? [minutes / 60, 'hour'] : [minutes, 'minute'];
+  return `Price held for ${n} ${unit}${n === 1 ? '' : 's'}. After that, credits may differ.`;
+}
 const REAL_SOURCES = ['er-api', 'fawaz'];
 export function rateFields(s) {
   return {
@@ -67,7 +71,7 @@ export function rateFields(s) {
     rate_as_of: s.fx_as_of ? new Date(s.fx_as_of).toISOString() : null,
     ...(REAL_SOURCES.includes(s.fx_source) ? { rate_attribution: RATE_ATTRIBUTION } : {}),
     rate_lock_minutes: s.rate_lock_minutes,
-    price_note_en: PRICE_NOTE_EN,
+    price_note_en: priceNote(s.rate_lock_minutes),
   };
 }
 

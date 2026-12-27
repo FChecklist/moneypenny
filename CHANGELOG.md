@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - 2026-12-27 (REG-S1166: two follow-ups from pull request 7; NOT deployed)
+- `price_note_en` is built from the tenant setting `rate_lock_minutes` (`src/gate.js`). With the default 120 the text is unchanged.
+- Added the missing test: an INR quote works while the rate state is `fallback`.
+
 ## Docs only - 2026-12-26 (AUD-MNP-03, AUD-MNP-04; no version change, nothing deployed)
 - Correction to the round 7 test record below: CI on commit 27eeccd ran 491 tests, 491 pass, 0 fail, in both modes (runs 50616616928 and 50497594959). The "489 pass, 2 fail" line is kept as the local measurement of 19 Dec 2026.
 - docs/GO-LIVE-PAID-PATH.md: `MNP_BASE_URL` now names the workers.dev address (as section 10 and wrangler.toml already say), and two out-of-date statements in section 9 (off-switch setting, cron triggers) now match the code. No code, setting, price or payment flow changed.

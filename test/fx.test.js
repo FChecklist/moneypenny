@@ -214,3 +214,21 @@ test('bad rates from a source are ignored', async () => {
   assert.equal((await s.db.all('SELECT * FROM fx_rate')).length, 0);
   assert.equal((await inr(s)).state, 'none');
 });
+
+test('PR7 follow-up (REG-S1166): an INR quote works while the rate state is fallback', async () => {
+  const s = await setup();
+  await s.admin.put('/v1/admin/settings', { fx_margin_bps: 0 });
+  await refreshRates(s.db, src({ INR: 70 }), DAY0);
+  s.clock.t = DAY0 + DAY; // next day, before a new rate lands
+  const q = (await s.api.get('/v1/quote?credits=1000')).body;
+  assert.equal(q.rate_state, 'fallback');
+  assert.ok(q.inr_minor > 0);
+});
+
+test('PR7 follow-up (REG-S1166): the price note follows rate_lock_minutes', async () => {
+  const s = await setup();
+  assert.equal((await s.api.get('/v1/quote?credits=1000')).body.price_note_en, 'Price held for 2 hours. After that, credits may differ.');
+  await s.admin.put('/v1/admin/settings', { rate_lock_minutes: 90 });
+  s.clock.t += 2 * 60 * MIN; // past any settings cache
+  assert.equal((await s.api.get('/v1/quote?credits=1000')).body.price_note_en, 'Price held for 90 minutes. After that, credits may differ.');
+});
