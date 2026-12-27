@@ -138,6 +138,9 @@ async function creditBonus(c, b) {
   return creditManualBonus(c, b);
 }
 
+// Project MONEYPENNY, 27 Dec 2026 (REG-S1191). Must equal package.json "version" (test/version-json.test.js checks it).
+export const APP_VERSION = '0.5.9';
+
 const json = (status, obj, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
 
@@ -148,6 +151,8 @@ export function createApp({ db, master, now = Date.now, rail = stubRail, status 
     try {
       const url = new URL(request.url);
       if (request.method === 'GET' && url.pathname === '/health') return healthReport();
+      // Open to anyone, like /health: lets the owner read which release is running. Name and version only.
+      if (request.method === 'GET' && url.pathname === '/version.json') return json(200, { name: 'moneypenny', version: APP_VERSION });
       if (request.method === 'GET' && url.pathname === '/admin') {
         return new Response(adminPage(), { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'", 'x-frame-options': 'DENY' } });
       }
