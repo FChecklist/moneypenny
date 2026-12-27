@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - 2026-12-27 (REG-S1166: two follow-ups from pull request 7; NOT deployed)
+- `price_note_en` is built from the tenant setting `rate_lock_minutes` (`src/gate.js`). With the default 120 the text is unchanged.
+- Added the missing test: an INR quote works while the rate state is `fallback`.
+
 ## Unreleased - 2026-12-27 (REG-S1191: the running version can be read; NOT deployed)
 - New open route `GET /version.json` answers only the name and version (`src/api.js`). No data, setting, price or payment flow changed.
 
