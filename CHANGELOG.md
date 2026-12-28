@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.17 - 2026-12-28 (chat player-limit answer; NOT deployed)
+Plain words: default A applied. The answer started at 100 players, so it did not say what a game of 11 to 99 people needs. It now says free up to 10, bigger games are paid, and gives the "Up to 100 participants" size. Wording from home.corporatetambola.com/terms (section 2) and /pricing.
+- Rollback: redeploy 0.5.16. No database change.
+
 ## 0.5.16 - 2026-12-28 (chat refund and player-limit answers; NOT deployed)
 Plain words: two published points were missing from stored answers. Wording is from home.corporatetambola.com/terms, section 2.
 - `refund-policy`, `cancel-game`, `credit-for-cancel`: add "a wrong or double charge is refunded in full" (2.3).
