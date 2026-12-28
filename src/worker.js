@@ -5,6 +5,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { railFromEnv } from './itservices-rail.js';
 import { createApp } from './api.js';
+import { chatResponse } from './chat.js';
 import { doDb } from './do.js';
 import { migrateFiles as migrate } from './migrate.js';
 import { MIGRATIONS } from './migrations.gen.js';
@@ -51,7 +52,8 @@ export class MoneypennyDO extends DurableObject {
 
 export default {
   fetch(request, env) {
-    return env.MNP.get(env.MNP.idFromName('main')).fetch(request);
+    // the chat files do not touch money or data, so they never reach the single-writer object
+    return chatResponse(request) || env.MNP.get(env.MNP.idFromName('main')).fetch(request);
   },
   // PAY-FIX-1 (C1, C2, round 3 M-4): the cron trigger runs ONE job per cron string (src/scheduled.js cronJob):
   //  - "*/5 * * * *": the game notices and the settle sweep inside the Durable Object, then the IT Services credit sweep.
