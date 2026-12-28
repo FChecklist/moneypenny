@@ -10,6 +10,7 @@
 // and keeps the old fixed words "Credits" / "credits", so an old receipt reads exactly as it did.
 import { LOGOS } from './logos.js';
 import { fmtDate, fmtTime } from './engine.js';
+import { payeeOf } from '../payee.js';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const SYMBOL = { INR: '₹', USD: 'US$' };
@@ -56,9 +57,9 @@ export function fxLine(v) {
 /** What the "In short" sentence says, as plain parts (shared by HTML and text). */
 function shortParts(v) {
   const c = v.payment.currency, ind = c === 'INR', st = v.statement, w = wordsOf(v);
-  const paid = money(v.paid_minor, c);
+  const paid = money(v.paid_minor, c), pe = payeeOf(v);
   const bought = credits(st.purchased_credits, ind);
-  const sold = `you paid ${paid} through Razorpay to IT Services by Rajat Agarwal and received ${bought} ${w.unit}.`;
+  const sold = `you paid ${paid} through ${pe.gateway} to ${pe.name} and received ${bought} ${w.unit}.`;
   let used;
   if (!st.applied.length) used = `No ${w.unit} have been used yet.`;
   else if (st.applied.length === 1) {
@@ -156,10 +157,10 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
 
   <h2><span class="ic">${esc(sym)}</span>Payment received</h2>
   <table>
-    <tr><th>Paid on</th><th>Payment made through</th><th>Razorpay transaction no.</th><th>Date</th><th>Time (IST)</th><th class="r">Amount</th></tr>
+    <tr><th>Paid on</th><th>Payment made through</th><th>${esc(payeeOf(v).gateway)} transaction no.</th><th>Date</th><th>Time (IST)</th><th class="r">Amount</th></tr>
     <tr>
       <td>${fmtDate(v.payment.paid_at)}</td>
-      <td>${ind ? 'Razorpay (UPI / card / net banking)' : 'Razorpay'}<div class="muted">Payee: IT Services by Rajat Agarwal</div></td>
+      <td>${esc(payeeOf(v).gateway)}${ind ? ' (UPI / card / net banking)' : ''}<div class="muted">Payee: ${esc(payeeOf(v).name)}</div></td>
       <td>${esc(v.payment.rzp_payment_id)}</td>
       <td>${fmtDate(v.payment.paid_at)}</td>
       <td>${fmtTime(v.payment.paid_at)}</td>
@@ -202,7 +203,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
   </div>
 
   <div class="foot">
-    <div class="own">${esc(b.header)} is a brand owned by IT SERVICES BY RAJAT AGARWAL</div>
+    <div class="own">${esc(b.header)} is a brand owned by ${esc(payeeOf(v).name.toUpperCase())}</div>
     <div class="web">&#127760; ${esc(b.website)}${b.mailbox ? ` &nbsp;·&nbsp; &#9993; ${esc(b.mailbox)}` : ''} &nbsp;·&nbsp; India</div>
     <div class="small">This receipt is issued after payment is received and is made by computer. ${esc(b.thanks)}</div>
     <div class="mark">&#2407;&#2409;&#2415;</div>
@@ -222,7 +223,7 @@ export function renderText(v, { link = null } = {}) {
   if (v.fx) L.push(`  INR equivalent: ${v.fx.inr_equiv_minor == null ? 'not available' : money(v.fx.inr_equiv_minor, 'INR')}`);
   L.push('', 'Billed to', `  Customer: ${v.buyer.name ?? DASH}`, `  E-mail: ${v.buyer.email}`, `  Account ID: ${v.buyer.account_ref}`);
   L.push('', b.item_label, ...b.fields.map(([label, key]) => `  ${label}: ${v.item[key] ?? DASH}`));
-  L.push('', 'Payment received', `  Paid on: ${fmtDate(v.payment.paid_at)}`, `  Payment made through: ${ind ? 'Razorpay (UPI / card / net banking)' : 'Razorpay'}`, '  Payee: IT Services by Rajat Agarwal', `  Razorpay transaction no.: ${v.payment.rzp_payment_id}`, `  Date: ${fmtDate(v.payment.paid_at)}`, `  Time (IST): ${fmtTime(v.payment.paid_at)}`, `  Amount: ${money(v.payment.amount_minor, c)}`);
+  L.push('', 'Payment received', `  Paid on: ${fmtDate(v.payment.paid_at)}`, `  Payment made through: ${payeeOf(v).gateway}${ind ? ' (UPI / card / net banking)' : ''}`, `  Payee: ${payeeOf(v).name}`, `  ${payeeOf(v).gateway} transaction no.: ${v.payment.rzp_payment_id}`, `  Date: ${fmtDate(v.payment.paid_at)}`, `  Time (IST): ${fmtTime(v.payment.paid_at)}`, `  Amount: ${money(v.payment.amount_minor, c)}`);
   if (fx) L.push(`  ${fx}`);
   L.push('', 'What was sold');
   for (const [i, l] of v.lines.entries()) L.push(`  ${i + 1}. ${w.name} (${l.credit_word}) - Pack of ${credits(l.credits, ind)} ${w.unit}, bought for use on ${b.name}${b.usage === 'games' ? ' games' : ''}.`, `     Qty: ${l.qty} pack   Unit price: ${money(l.unit_minor, c)}   Amount: ${money(l.amount_minor, c)}`);
@@ -234,7 +235,7 @@ export function renderText(v, { link = null } = {}) {
   L.push(`  Rate on purchase date: 1 ${w.one} = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} ${w.unit}). ${w.name} left stay in your account for ${b.next_use}.`);
   L.push('', `In short: ${sp.sold} ${sp.used}${sp.left}`);
   if (link) L.push('', `Open or print this receipt online: ${link}`);
-  L.push('', '-----', `${b.header} is a brand owned by IT SERVICES BY RAJAT AGARWAL`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
+  L.push('', '-----', `${b.header} is a brand owned by ${payeeOf(v).name.toUpperCase()}`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
   return L.join('\n');
 }
 

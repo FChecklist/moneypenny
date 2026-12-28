@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (28 Dec 2026, not deployed)
+
+- The payee and gateway names are kept in one place (`src/payee.js`) and are frozen on each new receipt. Receipt wording is unchanged.
+
 ## 0.5.11 - 2026-12-28 (chat refund answers on Lucky Draw; NOT deployed)
 Plain words: the refund answers said a cancelled amount "stays with the game as credit". For Lucky Draw, on its own site or when the question names it, the chat now gives the sentences published on luckydraw.corporatetambola.com (/guide): the payment comes back as Moneypenny Credits, valid for 365 days. Housie and Bingo are unchanged.
 

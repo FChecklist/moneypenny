@@ -15,13 +15,15 @@ import { unconfiguredRail } from './rail.js';
 //   409 with the body exactly {"error":"in_progress"} (IT Services 0.3.3, credit-order.js) means another call is still opening the order for the
 //   same payment_ref. That is a wait, not a refusal: the order is tried again later and IT Services then returns the order it recorded (AUD-XCH-01).
 //   After a capture it calls us back (signed with the purchase key) at POST /v1/game_pay/payment_confirmed with { order_id, payment_ref, paid_minor, currency, payer_email }.
+import { PAYEE } from './payee.js';
+
 const HEALTH_TTL_MS = 30_000; // /health is open to anyone: it must not become a way to hammer IT Services
 const HEALTH_TIMEOUT_MS = 3_000;
 const PERMANENT = new Set([400, 401, 403, 404, 409, 422]); // asking again will not change the answer; a person fixes the cause (the order goes to the dead letters at once)
 // IT Services' answer while another call holds the claim on the same payment_ref (its credit-order.js: 409 {"error":"in_progress"}). Matched exactly.
 export const inProgress = (status, data) => status === 409 && data?.error === 'in_progress';
 
-export function itServicesRail({ baseUrl, site, siteKey, fetchImpl = fetch, name = 'IT Services by Rajat Agarwal', now = Date.now }) {
+export function itServicesRail({ baseUrl, site, siteKey, fetchImpl = fetch, name = PAYEE.name, now = Date.now }) {
   if (!baseUrl || !site || !siteKey) throw new Error('itServicesRail needs baseUrl, site and siteKey');
   const base = baseUrl.replace(/\/$/, '');
   const fail = (status, data) => {
