@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - 28 Dec 2026 (owner script; no service change)
+
+- CHG-MNP-20261228-PAYTESTSETUP: `scripts/setup-paytest.ps1`, run once by the owner, prepares the Rs 1 / US$ 1 payment tests (the `rs1_test` item for six products, the one rupee test pack, one key each for townhall, dpdp and startup saved into their hosting settings). `-Cleanup` undoes the pack and items. Nothing in the running service changes.
+
 ## 0.5.17 - 2026-12-28 (chat player-limit answer; NOT deployed)
 Plain words: default A applied. The answer started at 100 players, so it did not say what a game of 11 to 99 people needs. It now says free up to 10, bigger games are paid, and gives the "Up to 100 participants" size. Wording from home.corporatetambola.com/terms (section 2) and /pricing.
 - Rollback: redeploy 0.5.16. No database change.
