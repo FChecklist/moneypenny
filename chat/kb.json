@@ -167,8 +167,7 @@
     "how do refunds work",
     "refund for a paid game"
    ],
-   "answer": "A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full. Changing the date keeps the game and its payment as they are.",
-   "luckydraw": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+   "answer": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
   },
   {
    "id": "cancel-game",
@@ -180,8 +179,7 @@
     "delete a game",
     "stop my game before it starts"
    ],
-   "answer": "The organizer or a host can cancel before the start time. A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full. A game cannot be cancelled after its start time.",
-   "luckydraw": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+   "answer": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
   },
   {
    "id": "reschedule",
@@ -205,8 +203,7 @@
     "how long is the credit valid",
     "where can I see my credit"
    ],
-   "answer": "A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full. The pay step shows the credit and its last day.",
-   "luckydraw": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+   "answer": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
   },
   {
    "id": "invite-players",
