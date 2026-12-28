@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (28 Dec 2026, not deployed)
+
+- The payee and gateway names are kept in one place (`src/payee.js`) and are frozen on each new receipt. Receipt wording is unchanged.
+
 ## Docs and comments only - 2026-12-28 (MNP-05, MNP-13; no version change, nothing deployed)
 - API.md names the payment call-back route IT Services uses; comments and the go-live note say INR or US$; `RECONCILE_KEY` and `ITS_SITE_KEY` are listed beside the Worker settings; STATE.md dates its "live" line.
 

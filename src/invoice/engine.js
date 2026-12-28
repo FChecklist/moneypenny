@@ -10,6 +10,7 @@ import { getSettings } from '../settings.js';
 import { currentRate } from '../fx.js';
 import { audit } from '../audit.js';
 import { productRow, productCode } from './products.js';
+import { PAYEE } from '../payee.js';
 
 const IST = 19800000;
 const MIN = 60000;
@@ -112,6 +113,7 @@ export async function issueInvoice(ctx, p) {
     order_ref: p.orderRef ?? null,
     buyer: { name: meta.name ?? null, email: p.account.email_norm, account_ref: meta.ref ?? `MNP-${p.account.id.replace(/^acc_/, '').slice(0, 8)}`, account_id: p.account.id },
     item: meta.item ?? {},
+    payee: { ...PAYEE },
     payment: { rzp_payment_id: meta.rzp_payment_id ?? p.paymentRef, paid_at: paidAt, currency: p.currency, amount_minor: total },
     // the tenant's own currency words (settings currency_name and unit_label), frozen now so the receipt never changes later;
     // the receipt prints them instead of a fixed "Credits" (AUD-MNP-01), the same words the balance, widget and quote show
