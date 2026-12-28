@@ -135,13 +135,14 @@ test('CH9 the coaching list answers coaching questions and says nothing about ga
   }
 });
 
-// Terms 9.1 to 9.4 (home.corporatetambola.com/terms): no ranking, no top-ten list, and a Tambola prize goes to the first correct claim.
+// Terms 9.1 to 9.4 (home.corporatetambola.com/terms): no ranking, no top-ten list, and Tambola prize places follow section 9.2.
 test('CH10 winner answers follow the published Game rules', () => {
   const kb = JSON.parse(read('chat/kb.json'));
   const by = Object.fromEntries(kb.entries.map((e) => [e.id, e.answer]));
-  const first = 'A correct claim wins the prize, and the first correct claim for a prize is the winner.';
+  const first = 'A correct claim made in time can win the prize: it must be made before the next number is called, or within the further numbers the organizer allowed for the game. Prize places go first to the claims completed on the earliest number, not to the first press of Claim. Correct claims that complete a prize on the same number count as made together: as the organizer’s setting for the game decides, they take that prize’s open winning places one after the other in a fixed public order (the setting for a new game; anyone left when the places run out does not win it), or they share one winning place and the organizer or host decides how it is shared. Under sharing, a tie on the 90th number for a Super Bumper House with two or more places still open fills those places one by one in the same order, and all who remain share the last one.';
   assert.ok(by['rules-tambola'].includes(first));
-  assert.ok(by['winners-ties'].includes(first.replace('A correct', 'a correct')));
+  assert.ok(by['winners-ties'].includes(first));
+  for (const e of kb.entries) assert.ok(!/first correct claim/i.test(e.answer), e.id);
   assert.ok(by['winners-ties'].includes('the software breaks the tie by a fixed public rule that nobody can change.'));
   for (const e of kb.entries) assert.ok(!/fifth|top.?ten|next measure|first to complete|how any tie was settled/i.test(e.answer), e.id);
 });

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.18 - 2026-12-28 (chat Tambola claim answers follow Terms 9.2; NOT deployed)
+Plain words: home.corporatetambola.com/terms 2.6.19 changed how Tambola prize places are decided. `rules-tambola` and `winners-ties` now give the section 9.2 sentences word for word, in place of "the first correct claim for a prize is the winner".
+- Rollback: redeploy 0.5.17. No database change.
+
 ## Unreleased - 28 Dec 2026 (owner script; no service change)
 
 - CHG-MNP-20261228-PAYTESTSETUP: `scripts/setup-paytest.ps1`, run once by the owner, prepares the one rupee / one US dollar payment tests (the `rs1_test` item for six products, the one rupee test pack, one key each for townhall, dpdp and startup saved into their hosting settings). `-Cleanup` undoes the pack and items. Nothing in the running service changes.
