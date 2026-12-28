@@ -64,11 +64,11 @@ test('CH5 visitor and organizer pages load the chat from the script address; pla
   assert.deepEqual(load({ site: 'home', role: 'visitor' }, { enabled: false }), []);
 });
 
-test('CH6 answers use the fixed refund sentence and sentences published on home.corporatetambola.com', () => {
+test('CH6 answers use sentences published on the live pages', () => {
   const kb = JSON.parse(read('chat/kb.json'));
   const by = Object.fromEntries(kb.entries.map((e) => [e.id, e.answer]));
-  const refund = 'A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.';
-  for (const id of ['refund-policy', 'cancel-game', 'credit-for-cancel']) assert.ok(by[id].includes(refund), id);
+  const refund = 'If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.';
+  for (const id of ['refund-policy', 'cancel-game', 'credit-for-cancel']) assert.equal(by[id], refund, id);
   assert.ok(by['tax-invoice'].includes('GST is not applicable'));
   assert.equal(by['publish-free'], 'A game of up to 10 people needs no payment: Free up to 10 people.');
   assert.equal(by['tax-invoice'], 'An invoice is issued for each payment. GST is not applicable.');
@@ -97,14 +97,10 @@ function chat(site) {
   return { ask: (q) => { replies.length = 0; api.ask(q); return replies[0]; } };
 }
 
-test('CH7 Lucky Draw gets its own published refund wording; other games keep the 23 Dec sentence', () => {
-  const lucky = 'If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.';
-  const other = 'stays with the game as credit';
-  for (const q of ['do you give refunds', 'how do I cancel a game', 'where did my money go after cancelling']) {
-    assert.equal(chat('luckydraw').ask(q), lucky, q);
-    for (const site of ['home', 'tambola', 'bingo']) assert.ok(chat(site).ask(q).includes(other), `${site}: ${q}`);
+test('CH7 every game gets the same refund wording: a cancelled payment comes back as credits', () => {
+  const credits = 'your payment comes back as Moneypenny Credits';
+  for (const site of ['home', 'console', 'tambola', 'bingo', 'luckydraw']) {
+    for (const q of ['do you give refunds', 'how do I cancel a game', 'where did my money go after cancelling']) assert.ok(chat(site).ask(q).includes(credits), `${site}: ${q}`);
   }
-  const home = chat('home');
-  assert.ok(!String(home.ask('do you give refunds for lucky draw')).includes(other));
-  assert.ok(home.ask('do you give refunds').includes(other), 'the next question decides again');
+  assert.ok(!read('chat/kb.json').includes('stays with the game'));
 });

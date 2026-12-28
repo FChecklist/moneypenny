@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.12 - 2026-12-28 (chat refund answers: every game says credits; NOT deployed)
+Plain words: owner answer of 28 Dec 2026, "All say credits", replaces the 23 Dec sentence in the chat. `refund-policy`, `cancel-game` and `credit-for-cancel` now give the sentences published on luckydraw.corporatetambola.com/guide on every site. The Lucky Draw special case of 0.5.11 is removed.
+
 ## Unreleased (28 Dec 2026, not deployed)
 
 - The payee and gateway names are kept in one place (`src/payee.js`) and are frozen on each new receipt. Receipt wording is unchanged.
