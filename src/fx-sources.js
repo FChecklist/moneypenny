@@ -9,6 +9,7 @@ export const ER_API_URL = 'https://open.er-api.com/v6/latest/USD';
 export const FAWAZ_URL = 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json';
 const WANTED = ['INR', 'EUR', 'GBP', 'AED'];
 const TIMEOUT_MS = 8000;
+export const MAX_RATE_BYTES = 200000; // both real answers are a few thousand bytes; a far bigger one is not a rate table
 
 function pick(get, name) {
   const rates = {};
@@ -26,7 +27,11 @@ function pick(get, name) {
 async function getJson(fetchFn, url, name) {
   const res = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS), headers: { accept: 'application/json' } });
   if (!res || !res.ok) throw new Error(`${name}: http ${res ? res.status : 'none'}`);
-  return res.json();
+  if (Number(res.headers?.get?.('content-length') ?? 0) > MAX_RATE_BYTES) throw new Error(`${name}: answer too big`);
+  if (typeof res.text !== 'function') return res.json();
+  const text = await res.text();
+  if (text.length > MAX_RATE_BYTES) throw new Error(`${name}: answer too big`);
+  return JSON.parse(text);
 }
 
 export function erApiSource(fetchFn = globalThis.fetch) {
@@ -56,16 +61,16 @@ export function chainSource(...sources) {
   return {
     name: sources.map((s) => s.name).join('>'),
     async fetch() {
-      let last;
+      const failed = []; // every source's reason is kept, so the alert shows why the first one failed too
       for (const s of sources) {
         try {
           const out = await s.fetch();
           return { ...out, source: out.source ?? s.name };
         } catch (e) {
-          last = e;
+          failed.push(String(e?.message ?? 'error'));
         }
       }
-      throw last ?? new Error('no rate source');
+      throw new Error(failed.join('; ') || 'no rate source');
     },
   };
 }

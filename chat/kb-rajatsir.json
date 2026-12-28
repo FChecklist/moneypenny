@@ -1,0 +1,224 @@
+{
+ "version": "2026-12-28",
+ "welcome": "Welcome! Ask about the college seminar series or the 30-minute founder call.",
+ "starters": [
+  "founder-call",
+  "how-book",
+  "college-series",
+  "college-book"
+ ],
+ "entries": [
+  {
+   "id": "about",
+   "tag": "general",
+   "variants": [
+    "who is Rajat Sir",
+    "about Rajat Sir",
+    "what does Rajat Sir do",
+    "who is Rajat Agarwal"
+   ],
+   "answer": "Rajat Agarwal, known as Rajat Sir, is a Startup Coach, mentor and teacher, for startup founders and college students."
+  },
+  {
+   "id": "offers",
+   "tag": "general",
+   "variants": [
+    "what is offered",
+    "what services are there",
+    "how can Rajat Sir help"
+   ],
+   "answer": "There are two offers. College Online (Seminar): a live online seminar series for colleges called Raise Funds Successfully. Startup Founder's (Consultation): a 30-minute call on your project, your deck and where you are stuck."
+  },
+  {
+   "id": "founder-call",
+   "tag": "general",
+   "variants": [
+    "what happens in the founder call",
+    "what is the consultation",
+    "what do founders get",
+    "30 minute call",
+    "what is the discussion about"
+   ],
+   "answer": "A 30-minute call with Rajat Sir to review your project, your deck (if you have one) and where you are stuck."
+  },
+  {
+   "id": "how-book",
+   "tag": "general",
+   "variants": [
+    "how do I book a call",
+    "book a consultation",
+    "how to book",
+    "book an appointment with Rajat Sir"
+   ],
+   "answer": "Pick a day in the calendar, verify your e-mail address, give your name and mobile number, and press the book button. The topic and the note are optional."
+  },
+  {
+   "id": "call-time",
+   "tag": "general",
+   "variants": [
+    "what time is the call",
+    "when is the founder call",
+    "call timing"
+   ],
+   "answer": "The call is from 11:00 to 11:30 AM India time (IST) on the day you pick. Rajat Sir calls you on the mobile number you give, so please keep your phone with you."
+  },
+  {
+   "id": "call-dates",
+   "tag": "general",
+   "variants": [
+    "which dates can I book",
+    "why is there no earlier date",
+    "how far ahead can I book",
+    "available days"
+   ],
+   "answer": "The calendar shows days from 31 to 61 days ahead. Each day can be booked once."
+  },
+  {
+   "id": "price",
+   "tag": "general",
+   "variants": [
+    "how much does the call cost",
+    "what is the price",
+    "do I have to pay",
+    "what is the fee"
+   ],
+   "answer": "No payment is taken on this website."
+  },
+  {
+   "id": "change-booking",
+   "tag": "general",
+   "variants": [
+    "how do I cancel my booking",
+    "change my booking",
+    "reschedule the call"
+   ],
+   "answer": "Write to with@rajatsir.com with the subject \"Booking\" and give your booking number."
+  },
+  {
+   "id": "who-may-book",
+   "tag": "general",
+   "variants": [
+    "who is the call meant for",
+    "who is the call for"
+   ],
+   "answer": "The call is for adults who book for a genuine startup, project or business purpose."
+  },
+  {
+   "id": "advice",
+   "tag": "general",
+   "variants": [
+    "is this investment advice",
+    "is it legal or tax advice",
+    "is this financial advice"
+   ],
+   "answer": "It is education and coaching. It is not investment, legal, tax or financial advice."
+  },
+  {
+   "id": "funding",
+   "tag": "general",
+   "variants": [
+    "will Rajat Sir get funding for me",
+    "is investment guaranteed",
+    "does Rajat Sir find investors",
+    "is there a success fee"
+   ],
+   "answer": "No investment, funding, customers, revenue or other result is promised or arranged. Rajat Sir is not a broker or finder of investors, and takes no success fee or share of any funds you raise."
+  },
+  {
+   "id": "college-series",
+   "tag": "general",
+   "variants": [
+    "what is the college seminar series",
+    "what are the seminars",
+    "raise funds successfully",
+    "seminar topics"
+   ],
+   "answer": "Raise Funds Successfully is a live online series in 5 seminars: what makes a startup succeed; how much to raise and why; who can really invest; how to reach investors so they listen to you; why investors say yes and how to close the deal."
+  },
+  {
+   "id": "college-book",
+   "tag": "general",
+   "variants": [
+    "how do colleges book a seminar",
+    "invite Rajat Sir to my college",
+    "college enquiry"
+   ],
+   "answer": "Write to with@rajatsir.com. Please say your college, city, who will attend, and which seminar you want. Rajat Sir replies and agrees a date with you."
+  },
+  {
+   "id": "college-single",
+   "tag": "general",
+   "variants": [
+    "can one seminar be booked on its own",
+    "do we need the full series"
+   ],
+   "answer": "Each seminar can be booked on its own, or as the full series. Rajat Sir takes it live online for your college."
+  },
+  {
+   "id": "college-terms",
+   "tag": "general",
+   "variants": [
+    "is the seminar confirmed after the enquiry",
+    "college seminar fee and terms"
+   ],
+   "answer": "Sending an enquiry does not book a seminar. Date and terms are agreed with the college in writing."
+  },
+  {
+   "id": "who-offers",
+   "tag": "general",
+   "variants": [
+    "who runs this website",
+    "who is the seller",
+    "what is IT Services by Rajat Agarwal"
+   ],
+   "answer": "IT Services by Rajat Agarwal is the trade name of Rajat Agarwal, an individual running a sole proprietorship in India."
+  },
+  {
+   "id": "your-work",
+   "tag": "general",
+   "variants": [
+    "who owns my idea",
+    "is my project mine"
+   ],
+   "answer": "What you share about your project remains yours."
+  },
+  {
+   "id": "material",
+   "tag": "general",
+   "variants": [
+    "can I copy the material",
+    "can I share the seminar material"
+   ],
+   "answer": "You may use what you learn for your own startup or project. You may not copy, resell or pass on the material as your own."
+  },
+  {
+   "id": "sign-in",
+   "tag": "general",
+   "variants": [
+    "the sign-in code does not work",
+    "how long is the code valid",
+    "verify my e-mail"
+   ],
+   "answer": "A sign-in code and link stop working after 15 minutes, or once used. Please ask for a new one."
+  },
+  {
+   "id": "privacy",
+   "tag": "general",
+   "variants": [
+    "how is my data used",
+    "delete my data",
+    "privacy"
+   ],
+   "answer": "Personal data is not sold. To see, correct or delete your data, write to with@rajatsir.com with the subject \"Privacy\". The Privacy Notice on this site gives the details."
+  },
+  {
+   "id": "grievance",
+   "tag": "general",
+   "variants": [
+    "how do I complain",
+    "raise a grievance"
+   ],
+   "answer": "Write to with@rajatsir.com with the subject \"Grievance\". A grievance is acknowledged within 48 hours and resolved within 30 days."
+  }
+ ]
+}

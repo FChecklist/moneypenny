@@ -168,3 +168,16 @@ test('quote total equals the order amount; the new price fields are present, att
   assert.equal('rate_attribution' in qs, false);
   assert.equal(qs.rate_lock_minutes, 120);
 });
+
+test('PR7 follow-up: an oversized rate answer is refused, and both sources\' reasons are reported', async () => {
+  const huge = { ok: true, status: 200, headers: { get: () => null }, text: async () => 'x'.repeat(300000) };
+  const down = { ok: false, status: 500, json: async () => ({}) };
+  const src = chainSource(erApiSource(fakeFetch({ [ER_API_URL]: huge })), fawazSource(fakeFetch({ [FAWAZ_URL]: down })));
+  await assert.rejects(() => src.fetch(), /er-api: answer too big; fawaz: http 500/);
+});
+
+test('PR7 follow-up: a EUR, GBP or AED rate outside its wide band is not stored', async () => {
+  const s = await setup();
+  const r = await refreshRates(s.db, { name: 'test', async fetch() { return { rates: { INR: 71, EUR: 90, GBP: 0.001, AED: 3.6725 } }; } }, DAY0);
+  assert.deepEqual(r.results, { INR: 'active', EUR: 'invalid', GBP: 'invalid', AED: 'active' });
+});

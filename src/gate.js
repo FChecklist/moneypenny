@@ -119,6 +119,7 @@ export async function buyCredits(ctx, b, { gameRef = null, payerEmail = null } =
   if (cur === 'INR' && s.fx_source === 'stub' && !ctx.allowStubRate) throw new ApiError(503, 'rate_source_not_configured', 'Paying in INR is not switched on yet: no real exchange-rate source is set up. Pay in US$ for now.');
   if (cur === 'INR' && !fixed && s.fx_state === 'stale') throw new ApiError(503, 'rate_stale', 'The exchange rate is out of date. Try again shortly or pay in US$.');
   const amount = priceMinor(s, cur, credits);
+  const expected = b.expected_amount_minor == null ? null : int(b.expected_amount_minor, 'expected_amount_minor', { min: 0, max: Number.MAX_SAFE_INTEGER });
   // What the invoice will say about the product, the item and the buyer (docs/INVOICE-API.md). A product name that is not in the table is refused now, before any money moves.
   if (b.product != null && !productRow(b.product)) throw new ApiError(400, 'unknown_product', 'That product is not in the invoice product table.');
   const invoiceMeta = cleanMeta(b);
@@ -129,8 +130,13 @@ export async function buyCredits(ctx, b, { gameRef = null, payerEmail = null } =
     if (!acc || acc.id !== prior.account_id || prior.credits !== credits || prior.currency !== cur) throw new ApiError(409, 'order_ref_used', 'That order reference was used for a different order.');
     // An unpaid pack order made at an old pack price is not handed out again after the price changed: use a new order reference.
     if (prior.fixed_price && ['pending_rail', 'awaiting_payment'].includes(prior.status) && prior.amount_minor !== amount) throw new ApiError(409, 'price_changed', 'The pack price has changed. Start a new order.', { amount_minor: amount });
-    return orderView(prior, s);
+    if (expected != null && prior.amount_minor !== expected) throw new ApiError(409, 'price_changed', 'The price has changed. Check the price and start a new order.', { amount_minor: prior.amount_minor });
+    // A repeated order_ref answers with the rate facts of when the order was made, to match its old amount (PR 7 follow-up).
+    const then = await ctx.db.first("SELECT source, fetched_at FROM fx_rate WHERE currency = 'INR' AND status = 'active' AND fetched_at <= ? AND valid_from <= ? ORDER BY valid_from DESC, id DESC LIMIT 1", prior.created_at, prior.created_at);
+    return orderView(prior, { ...s, fx_source: then?.source ?? null, fx_as_of: then?.fetched_at ?? null, rate_lock_minutes: Math.round((prior.lock_until - prior.created_at) / MIN) });
   }
+  // Optional guard: the caller sends the amount it showed the person; a different price now means no order is made.
+  if (expected != null && expected !== amount) throw new ApiError(409, 'price_changed', 'The price has changed. Check the price and try again.', { amount_minor: amount });
   if (!ctx.rail || ctx.rail.name === 'not_configured') throw new ApiError(503, 'rail_not_configured', 'Buying credits is not switched on yet.');
   const known = await findAccount(ctx, b.email);
   if (known && known.status === 'frozen') throw new ApiError(403, 'account_frozen', 'This account is paused.');

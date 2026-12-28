@@ -220,8 +220,8 @@
     function open() {
       panel.hidden = false; fab.setAttribute("aria-expanded", "true"); fab.hidden = true;
       if (!opened) {
-        opened = true; bot("Welcome! Ask anything about creating a game, paying, roles or game rules.");
-        var starters = ["game-price", "create-game", "invite-players", "refund-policy", "role-host"].map(function (i) { return byId[i]; }).filter(Boolean).slice(0, 4); chips(starters);
+        opened = true; bot(cfg.kb.welcome || "Welcome! Ask anything about creating a game, paying, roles or game rules.");
+        var starters = (cfg.kb.starters || ["game-price", "create-game", "invite-players", "refund-policy", "role-host"]).map(function (i) { return byId[i]; }).filter(Boolean).slice(0, 4); chips(starters);
       }
       renderConsent(); if (recording()) send({ kind: "open" }); input.focus();
     }

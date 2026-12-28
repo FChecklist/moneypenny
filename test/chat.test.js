@@ -104,3 +104,30 @@ test('CH7 every game gets the same refund wording: a cancelled payment comes bac
   }
   assert.ok(!read('chat/kb.json').includes('stays with the game'));
 });
+
+// REG-S1021: the coaching site has its own short list, taken from that site's own published text.
+test('CH8 the coaching site is served its own list and the same scripts from its own folder', async () => {
+  for (const [name, type] of FILES) {
+    const r = await get(`/mpc/rajatsir/${name}`);
+    assert.equal(r.status, 200, name);
+    assert.equal(r.headers.get('content-type'), type);
+    assert.equal(await r.text(), read(`chat/${name === 'kb.json' ? 'kb-rajatsir.json' : name}`));
+  }
+});
+
+test('CH9 the coaching list answers coaching questions and says nothing about games', () => {
+  const kb = JSON.parse(read('chat/kb-rajatsir.json'));
+  const ids = new Set(kb.entries.map((e) => e.id));
+  assert.ok(kb.welcome && kb.starters.every((id) => ids.has(id)));
+  for (const e of kb.entries) assert.ok(!/\b(we|our|ours)\b|\bRs\.?\s?\d|tambola|bingo|lucky draw|moneypenny/i.test(e.answer), e.id);
+  const ctx = { window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(read('chat/widget.js'), ctx);
+  const M = vm.runInContext('MPMatcher', ctx);
+  const idx = M.build(kb, { features: {} });
+  for (const e of kb.entries) for (const v of e.variants) {
+    const r = M.match(idx, v);
+    assert.equal(r.kind, 'answer', v);
+    assert.equal(r.top[0].entry.answer, e.answer, v);
+  }
+});
