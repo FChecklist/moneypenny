@@ -203,7 +203,7 @@ export function renderHtml(v, { mode = 'page', link = null } = {}) {
   </div>
 
   <div class="foot">
-    <div class="own">${esc(b.header)} is a brand owned by IT SERVICES BY RAJAT AGARWAL</div>
+    <div class="own">${esc(b.header)} is a brand owned by ${esc(payeeOf(v).name.toUpperCase())}</div>
     <div class="web">&#127760; ${esc(b.website)}${b.mailbox ? ` &nbsp;·&nbsp; &#9993; ${esc(b.mailbox)}` : ''} &nbsp;·&nbsp; India</div>
     <div class="small">This receipt is issued after payment is received and is made by computer. ${esc(b.thanks)}</div>
     <div class="mark">&#2407;&#2409;&#2415;</div>
@@ -235,7 +235,7 @@ export function renderText(v, { link = null } = {}) {
   L.push(`  Rate on purchase date: 1 ${w.one} = ${rateText(st.rate_x10000, c)} (${money(v.total_minor, c)} ÷ ${credits(st.purchased_credits, ind)} ${w.unit}). ${w.name} left stay in your account for ${b.next_use}.`);
   L.push('', `In short: ${sp.sold} ${sp.used}${sp.left}`);
   if (link) L.push('', `Open or print this receipt online: ${link}`);
-  L.push('', '-----', `${b.header} is a brand owned by IT SERVICES BY RAJAT AGARWAL`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
+  L.push('', '-----', `${b.header} is a brand owned by ${payeeOf(v).name.toUpperCase()}`, `${b.website}${b.mailbox ? ` · ${b.mailbox}` : ''} · India`, `This receipt is issued after payment is received and is made by computer. ${b.thanks}`, '१३९');
   return L.join('\n');
 }
 

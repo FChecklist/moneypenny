@@ -1,5 +1,6 @@
 // Project: MONEYPENNY | Version: 0.5.7 | Change ID: unverified (PAY-FIX-1 round 6) | Date: 2026-12-19 | Purpose: see CHANGELOG.md 0.5.7 (round 6 notes) for what this file does and changed.
 // The whole HTTP surface. Standard Request/Response so it runs in a Worker, Node or tests alike.
+import { chatResponse } from './chat.js';
 import { ApiError, sha256Hex, hmacHex, safeEqual } from './util.js';
 import { authenticate, createApiKey } from './auth.js';
 import { getSettings, DEFAULTS } from './settings.js';
@@ -139,7 +140,7 @@ async function creditBonus(c, b) {
 }
 
 // Project MONEYPENNY, 27 Dec 2026 (REG-S1191). Must equal package.json "version" (test/version-json.test.js checks it).
-export const APP_VERSION = '0.5.9';
+export const APP_VERSION = '0.5.10';
 
 const json = (status, obj, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });
@@ -148,6 +149,8 @@ export function createApp({ db, master, now = Date.now, rail = stubRail, status 
   if (!master || master.length < 32) throw new Error('MNP_MASTER_SECRET is required (32+ characters).');
 
   async function fetch(request) {
+    const chat = chatResponse(request); // public chat files, before any signed-header check
+    if (chat) return chat;
     try {
       const url = new URL(request.url);
       if (request.method === 'GET' && url.pathname === '/health') return healthReport();

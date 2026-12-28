@@ -1,6 +1,6 @@
 {
   "name": "corporate-moneypenny",
-  "version": "0.5.9",
+  "version": "0.5.10",
   "private": true,
   "type": "module",
   "description": "Corporate Moneypenny (MNP): a closed-loop credit ledger. Phase 0, local only.",
@@ -12,6 +12,7 @@
     "reconcile": "node scripts/reconcile.js",
     "scan": "node scripts/scan-words.js",
     "rules-doc": "node scripts/gen-rules.js",
+    "chat": "node scripts/gen-chat.js",
     "fx": "node scripts/fx.js"
   },
   "engines": { "node": ">=22.5" }
