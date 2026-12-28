@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.16 - 2026-12-28 (chat refund and player-limit answers; NOT deployed)
+Plain words: two published points were missing from stored answers. Wording is from home.corporatetambola.com/terms, section 2.
+- `refund-policy`, `cancel-game`, `credit-for-cancel`: add "a wrong or double charge is refunded in full" (2.3).
+- `player-limit`: add "A game of up to 10 people needs no payment: Free up to 10 people."
+- `chat/kb-rajatsir.json` is unchanged.
+- Rollback: redeploy 0.5.15 (worker 2c61e8fc-50cb-46f3-a340-bdc2b8ab9605). No database change.
+
 ## 0.5.15 - 2026-12-28 (chat winner answers match the published Game rules; NOT deployed)
 Plain words: two stored answers about winners did not match Terms section 9 on home.corporatetambola.com/terms.
 - `winners-ties`: the first-to-fifth places, top-ten list and draw-on-level claims are removed. It now gives the published sentences for each game (9.1 to 9.4). No Tambola tie rule is stated, because none is published.
