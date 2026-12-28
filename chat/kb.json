@@ -420,7 +420,7 @@
     "tambola winning lines",
     "tambola full house"
    ],
-   "answer": "Numbers are called one by one and players mark them on their ticket. Prizes go to the first to complete each prize line set by the organizer. The system decides every win."
+   "answer": "Tambola is played with tickets. A participant presses Claim when a pattern is complete, and the software checks the claim against the numbers called. A correct claim wins the prize, and the first correct claim for a prize is the winner. A wrong claim does not stop the game."
   },
   {
    "id": "rules-bingo",
@@ -607,7 +607,7 @@
     "tie breaker rule",
     "places one to five"
    ],
-   "answer": "Every game ends with a clear first to fifth place and a top-ten list. If players are level, the next measure decides, and the last measure is a random draw anyone can re-check. The results state in one line how any tie was settled."
+   "answer": "The game software decides every win from the rules of the game. Tambola: a correct claim wins the prize, and the first correct claim for a prize is the winner. Bingo: where two cards complete a pattern on the same call, the software breaks the tie by a fixed public rule that nobody can change. Lucky Draw: the winners are drawn by the software from the entries using a public value, so anyone with the entries and the value gets the same winners."
   },
   {
    "id": "after-game-report",

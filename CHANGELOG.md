@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.15 - 2026-12-28 (chat winner answers match the published Game rules; NOT deployed)
+Plain words: two stored answers about winners did not match Terms section 9 on home.corporatetambola.com/terms.
+- `winners-ties`: the first-to-fifth places, top-ten list and draw-on-level claims are removed. It now gives the published sentences for each game (9.1 to 9.4). No Tambola tie rule is stated, because none is published.
+- `rules-tambola`: now says that the first correct claim wins (9.2), not the first to complete the line.
+- Rollback: redeploy 0.5.14. No database change.
+
 ## 0.5.14 - 2026-12-28 (chat answers match the published Terms and Privacy page; NOT deployed)
 Plain words: four stored answers said something different from home.corporatetambola.com/terms and /privacy.
 - `refund-policy`, `cancel-game`, `credit-for-cancel`: the credits sentence from Terms 2.3 ("at least 365 days from the day of cancellation"). "Unused credits end at the end of the 365th day." is removed: the Terms do not say it.

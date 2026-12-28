@@ -133,3 +133,14 @@ test('CH9 the coaching list answers coaching questions and says nothing about ga
     assert.equal(r.top[0].entry.answer, e.answer, v);
   }
 });
+
+// Terms 9.1 to 9.4 (home.corporatetambola.com/terms): no ranking, no top-ten list, and a Tambola prize goes to the first correct claim.
+test('CH10 winner answers follow the published Game rules', () => {
+  const kb = JSON.parse(read('chat/kb.json'));
+  const by = Object.fromEntries(kb.entries.map((e) => [e.id, e.answer]));
+  const first = 'A correct claim wins the prize, and the first correct claim for a prize is the winner.';
+  assert.ok(by['rules-tambola'].includes(first));
+  assert.ok(by['winners-ties'].includes(first.replace('A correct', 'a correct')));
+  assert.ok(by['winners-ties'].includes('the software breaks the tie by a fixed public rule that nobody can change.'));
+  for (const e of kb.entries) assert.ok(!/fifth|top.?ten|next measure|first to complete|how any tie was settled/i.test(e.answer), e.id);
+});
