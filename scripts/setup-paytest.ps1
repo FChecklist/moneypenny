@@ -1,5 +1,5 @@
 # Project: MONEYPENNY | Change ID: CHG-MNP-20261228-PAYTESTSETUP | Date: 2026-12-28
-# Purpose: the owner runs this ONCE to get the Rs 1 / US$ 1 payment tests ready. It:
+# Purpose: the owner runs this ONCE to get the one rupee / one US dollar payment tests ready. It:
 #   1. adds the item "rs1_test" (100 credits) to the price list for tambola, bingo, luckydraw, townhall, dpdp and startup;
 #   2. sets the one rupee test pack (inr_test_pack = {"100": 100});
 #   3. makes one new product key each for townhall, dpdp and startup and saves it straight into that product's hosting settings.
@@ -88,7 +88,7 @@ try {
     Write-Host "price list: $p rs1_test = 100 credits"
   }
   Invoke-Admin '/v1/admin/settings' @{ inr_test_pack = @{ '100' = 100 } }
-  Write-Host 'test pack: 100 credits = Rs 1 (US$ 1 is already 100 credits)'
+  Write-Host 'test pack: 100 credits = 1 rupee (US$ 1 is already 100 credits)'
 
   # name of the product, and the names its hosting uses for the key id and the key secret
   $targets = @(
