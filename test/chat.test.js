@@ -39,7 +39,7 @@ test('CH4 the served scripts parse and the widget builds an index from the knowl
   const kb = JSON.parse(read('chat/kb.json'));
   const idx = ctx.MPMatcher.build(kb, { features: {} });
   assert.ok(idx.entries.length > 40);
-  assert.ok(!idx.entries.some((e) => e.id.startsWith('credits-') && e.requires), 'credit answers stay hidden');
+  assert.ok(!kb.entries.some((e) => e.requires || e.id.startsWith('credits-')), 'no credit answers in the public list');
 });
 
 function load(dataset, config) {
@@ -64,13 +64,17 @@ test('CH5 visitor and organizer pages load the chat from the script address; pla
   assert.deepEqual(load({ site: 'home', role: 'visitor' }, { enabled: false }), []);
 });
 
-test('CH6 answers follow the fixed sentences of 23 Dec 2026', () => {
+test('CH6 answers use the fixed refund sentence and sentences published on home.corporatetambola.com', () => {
   const kb = JSON.parse(read('chat/kb.json'));
   const by = Object.fromEntries(kb.entries.map((e) => [e.id, e.answer]));
   const refund = 'A cancelled or unused amount stays with the game as credit for 365 days; a wrong or double charge is refunded in full.';
   for (const id of ['refund-policy', 'cancel-game', 'credit-for-cancel']) assert.ok(by[id].includes(refund), id);
   assert.ok(by['tax-invoice'].includes('GST is not applicable'));
-  assert.ok(by['publish-free'].includes('Free up to 10 people'));
+  assert.equal(by['publish-free'], 'A game of up to 10 people needs no payment: Free up to 10 people.');
+  assert.equal(by['tax-invoice'], 'An invoice is issued for each payment. GST is not applicable.');
+  for (const id of ['after-game-report', 'data-deletion']) assert.ok(by[id].endsWith('except the details a winner confirms for a prize, which are kept longer.'), id);
+  assert.ok(!by['which-games'] && !by['same-price-games']);
+  assert.ok(!/tic.?tac|snakes|luck by chance/i.test(JSON.stringify(kb)));
   assert.ok(by['game-price'].includes('100 players ₹2,399') && by['game-price'].includes('10,000 players ₹29,499'));
   for (const e of kb.entries) assert.ok(!/\b(we|our|ours)\b|\bRs\.?\s?\d|Tic Tac Toe|Snakes|Luck by Chance/i.test(e.answer), e.id);
 });

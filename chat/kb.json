@@ -69,18 +69,6 @@
    "answer": "Five gentle steps: choose the game, set the date and time, add the prizes, invite the players, then check and pay. Each step can be changed until the game begins."
   },
   {
-   "id": "which-games",
-   "tag": "general",
-   "variants": [
-    "which games are available",
-    "what games can I play",
-    "list of games",
-    "what games do you have",
-    "which games does corporate tambola offer"
-   ],
-   "answer": "Corporate Tambola offers Tambola, Bingo and Lucky Draw, all for team and customer get-togethers."
-  },
-  {
    "id": "game-price",
    "tag": "pay",
    "variants": [
@@ -105,18 +93,6 @@
     "what is the plan for 250 players"
    ],
    "answer": "The price follows the number of players: 100 players ₹2,399 (US$34); 250 players ₹3,499 (US$51); 500 players ₹4,699 (US$67); 750 players ₹5,899 (US$84); 1,000 players ₹7,099 (US$101); 2,500 players ₹11,799 (US$169); 5,000 players ₹17,699 (US$253); 10,000 players ₹29,499 (US$421). Choose the plan that fits the guest list."
-  },
-  {
-   "id": "same-price-games",
-   "tag": "pay",
-   "variants": [
-    "is the price the same for every game",
-    "does bingo cost the same as tambola",
-    "do all games cost the same",
-    "is tic tac toe priced differently",
-    "price difference between games"
-   ],
-   "answer": "Tambola and Bingo share the same price list by player count. The console shows the exact amount for Lucky Draw before payment."
   },
   {
    "id": "player-limit",
@@ -179,84 +155,6 @@
     "can someone else pay"
    ],
    "answer": "The organizer, a host or a co-host can each pay, and one payment is enough for the game."
-  },
-  {
-   "id": "credits-what",
-   "tag": "credits",
-   "requires": "moneypenny_credits",
-   "variants": [
-    "what are moneypenny credits",
-    "what is moneypenny",
-    "what are credits",
-    "how do credits work",
-    "explain moneypenny"
-   ],
-   "answer": "Moneypenny credits are an in-product balance for games: 100 credits equal one US dollar. Buy a pack once, then spend it on any game from the console. Credits are for games only and cannot be cashed out."
-  },
-  {
-   "id": "credits-buy",
-   "tag": "credits",
-   "requires": "moneypenny_credits",
-   "variants": [
-    "how do I buy moneypenny credits",
-    "buy credits",
-    "where can I purchase credits",
-    "top up my balance",
-    "how to add credits to my account"
-   ],
-   "answer": "Open the console, tap Buy credits, pick a pack and pay through IT Services by Rajat Agarwal with Razorpay. The balance updates once the payment is confirmed."
-  },
-  {
-   "id": "credits-packs",
-   "tag": "credits",
-   "requires": "moneypenny_credits",
-   "variants": [
-    "what credit packs are there",
-    "credit pack prices",
-    "how much is a credit pack",
-    "how many credits do I get",
-    "price of 3400 credits"
-   ],
-   "answer": "Each game plan has a matching pack: 100 players ₹2,399 (US$34); 250 players ₹3,499 (US$51); 500 players ₹4,699 (US$67); 750 players ₹5,899 (US$84); 1,000 players ₹7,099 (US$101); 2,500 players ₹11,799 (US$169); 5,000 players ₹17,699 (US$253); 10,000 players ₹29,499 (US$421). Credits equal the plan's price at 100 credits per US dollar."
-  },
-  {
-   "id": "credits-expiry",
-   "tag": "credits",
-   "requires": "moneypenny_credits",
-   "variants": [
-    "do credits expire",
-    "how long are credits valid",
-    "credit validity",
-    "when do my credits lapse",
-    "expiry of credits"
-   ],
-   "answer": "Bought credits stay valid for 365 days, and the date is shown on the buy page and in the history."
-  },
-  {
-   "id": "credits-who-sees",
-   "tag": "credits",
-   "requires": "moneypenny_credits",
-   "variants": [
-    "can a host see the credits",
-    "who can spend credits",
-    "can my co-host use my credits",
-    "who sees the balance",
-    "is the balance visible to hosts"
-   ],
-   "answer": "The organizer sees and spends the credits. Hosts and co-hosts see the amount due only. A person can confirm the latest arrangement."
-  },
-  {
-   "id": "credits-refund",
-   "tag": "credits",
-   "requires": "moneypenny_credits",
-   "variants": [
-    "can I get my credits refunded",
-    "refund unspent credits",
-    "money back for credits",
-    "cash out credits",
-    "withdraw my credits"
-   ],
-   "answer": "Credits are meant for games and are not paid out in cash. For any special situation, tap Ask a person and the team will look into it with care."
   },
   {
    "id": "refund-policy",
@@ -648,7 +546,7 @@
     "receipt for accounts",
     "invoice for my finance team"
    ],
-   "answer": "A receipt is shown on screen after payment and is sent to the organizer. GST is not applicable."
+   "answer": "An invoice is issued for each payment. GST is not applicable."
   },
   {
    "id": "pay-dollars",
@@ -724,7 +622,7 @@
     "end of event summary",
     "report to organizer"
    ],
-   "answer": "A short report arrives by e-mail after the game. Participants' personal details are auto-deleted within 24 hours of the game. Winners and the who-played record are kept for 365 days, and payer details and invoices as long as the law requires."
+   "answer": "You get a report by e-mail. Participant data is auto-deleted within 24 hours, except the details a winner confirms for a prize, which are kept longer."
   },
   {
    "id": "data-deletion",
@@ -736,7 +634,7 @@
     "what happens to player information",
     "privacy of players"
    ],
-   "answer": "Participants' personal details are auto-deleted within 24 hours of the game. Winners and the who-played record are kept for 365 days, and payer details and invoices as long as the law requires. Privacy and data requests go to the contact address on the Contact page and are answered within 30 days."
+   "answer": "Participant data, including the IDs you invited, is auto-deleted within 24 hours after the game ends, except the details a winner confirms for a prize, which are kept longer."
   },
   {
    "id": "partner-program",
@@ -800,7 +698,7 @@
     "pay before the game starts",
     "payment timing"
    ],
-   "answer": "Free up to 10 people. Setting up and publishing a game is free and gives one link; a larger game is paid before it starts."
+   "answer": "A game of up to 10 people needs no payment: Free up to 10 people."
   },
   {
    "id": "brand-colour",
