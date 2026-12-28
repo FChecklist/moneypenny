@@ -78,3 +78,33 @@ test('CH6 answers use the fixed refund sentence and sentences published on home.
   assert.ok(by['game-price'].includes('100 players ₹2,399') && by['game-price'].includes('10,000 players ₹29,499'));
   for (const e of kb.entries) assert.ok(!/\b(we|our|ours)\b|\bRs\.?\s?\d|Tic Tac Toe|Snakes|Luck by Chance/i.test(e.answer), e.id);
 });
+
+// A stand-in page, just enough for the widget to run and for its replies to be read back.
+function chat(site) {
+  const replies = [];
+  const node = () => ({
+    children: [],
+    appendChild(c) { this.children.push(c); if (c.className === 'mpc-m mpc-bot') replies.push(c.textContent); return c; },
+    setAttribute() {}, addEventListener(type, fn) { if (type === 'click') this.click = fn; }, focus() {},
+  });
+  const body = node();
+  const window = { addEventListener() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
+  const document = { createElement: node, body, cookie: '', addEventListener() {} };
+  const ctx = vm.createContext({ window, document, navigator: {}, location: { pathname: '/' } });
+  vm.runInContext(read('chat/widget.js'), ctx);
+  window.MPMatcher = vm.runInContext('MPMatcher', ctx);
+  const api = window.MoneypennyChat.init({ kb: JSON.parse(read('chat/kb.json')), site, features: {} });
+  return { ask: (q) => { replies.length = 0; api.ask(q); return replies[0]; } };
+}
+
+test('CH7 Lucky Draw gets its own published refund wording; other games keep the 23 Dec sentence', () => {
+  const lucky = 'If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.';
+  const other = 'stays with the game as credit';
+  for (const q of ['do you give refunds', 'how do I cancel a game', 'where did my money go after cancelling']) {
+    assert.equal(chat('luckydraw').ask(q), lucky, q);
+    for (const site of ['home', 'tambola', 'bingo']) assert.ok(chat(site).ask(q).includes(other), `${site}: ${q}`);
+  }
+  const home = chat('home');
+  assert.ok(!String(home.ask('do you give refunds for lucky draw')).includes(other));
+  assert.ok(home.ask('do you give refunds').includes(other), 'the next question decides again');
+});
