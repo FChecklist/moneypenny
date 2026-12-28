@@ -140,7 +140,7 @@ async function creditBonus(c, b) {
 }
 
 // Project MONEYPENNY, 27 Dec 2026 (REG-S1191). Must equal package.json "version" (test/version-json.test.js checks it).
-export const APP_VERSION = '0.5.17';
+export const APP_VERSION = '0.5.18';
 
 const json = (status, obj, extra = {}) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra } });

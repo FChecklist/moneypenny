@@ -420,7 +420,7 @@
     "tambola winning lines",
     "tambola full house"
    ],
-   "answer": "Tambola is played with tickets. A participant presses Claim when a pattern is complete, and the software checks the claim against the numbers called. A correct claim wins the prize, and the first correct claim for a prize is the winner. A wrong claim does not stop the game."
+   "answer": "Tambola is played with tickets. A participant presses Claim when a pattern is complete, and the software checks the claim against the numbers called. A correct claim made in time can win the prize: it must be made before the next number is called, or within the further numbers the organizer allowed for the game. Prize places go first to the claims completed on the earliest number, not to the first press of Claim. Correct claims that complete a prize on the same number count as made together: as the organizer’s setting for the game decides, they take that prize’s open winning places one after the other in a fixed public order (the setting for a new game; anyone left when the places run out does not win it), or they share one winning place and the organizer or host decides how it is shared. Under sharing, a tie on the 90th number for a Super Bumper House with two or more places still open fills those places one by one in the same order, and all who remain share the last one. A wrong claim does not stop the game."
   },
   {
    "id": "rules-bingo",
@@ -607,7 +607,7 @@
     "tie breaker rule",
     "places one to five"
    ],
-   "answer": "The game software decides every win from the rules of the game. Tambola: a correct claim wins the prize, and the first correct claim for a prize is the winner. Bingo: where two cards complete a pattern on the same call, the software breaks the tie by a fixed public rule that nobody can change. Lucky Draw: the winners are drawn by the software from the entries using a public value, so anyone with the entries and the value gets the same winners."
+   "answer": "The game software decides every win from the rules of the game. Tambola: A correct claim made in time can win the prize: it must be made before the next number is called, or within the further numbers the organizer allowed for the game. Prize places go first to the claims completed on the earliest number, not to the first press of Claim. Correct claims that complete a prize on the same number count as made together: as the organizer’s setting for the game decides, they take that prize’s open winning places one after the other in a fixed public order (the setting for a new game; anyone left when the places run out does not win it), or they share one winning place and the organizer or host decides how it is shared. Under sharing, a tie on the 90th number for a Super Bumper House with two or more places still open fills those places one by one in the same order, and all who remain share the last one. Bingo: where two cards complete a pattern on the same call, the software breaks the tie by a fixed public rule that nobody can change. Lucky Draw: the winners are drawn by the software from the entries using a public value, so anyone with the entries and the value gets the same winners."
   },
   {
    "id": "after-game-report",
