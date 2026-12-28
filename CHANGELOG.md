@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.11 - 2026-12-28 (chat refund answers on Lucky Draw; NOT deployed)
+Plain words: the refund answers said a cancelled amount "stays with the game as credit". For Lucky Draw, on its own site or when the question names it, the chat now gives the sentences published on luckydraw.corporatetambola.com (/guide): the payment comes back as Moneypenny Credits, valid for 365 days. Housie and Bingo are unchanged.
+
 ## 0.5.10 - 2026-12-28 (WO-18, owner answer D-03 A: the sites load chat version 1 from Moneypenny; NOT deployed)
 Plain words: `/mpc/widget.js` answered "signed headers are missing". Four public chat files are now served without a signature: `/mpc/mpc-embed.js`, `/mpc/widget.js`, `/mpc/widget.css`, `/mpc/kb.json`. Every other route stays signed.
 - Source: `chat/` (copied from marketing-ledger/moneypenny-chat); `npm run chat` writes `src/chat.gen.js`.

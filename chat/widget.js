@@ -180,8 +180,10 @@
       var a = el("a", "mpc-person", "Ask a person"); a.href = href; a.rel = "noopener";
       a.addEventListener("click", function () { send({ kind: "person" }); }); log.appendChild(a); log.scrollTop = log.scrollHeight;
     }
+    // Lucky Draw returns cancelled money as credits, so some entries carry its own published wording: used on the Lucky Draw site, or when the typed question names Lucky Draw.
+    var namesLuckyDraw = false;
     function show(e, related) {
-      bot(e.answer); send({ kind: "ask", qid: e.id });
+      bot(e.luckydraw && (site === "luckydraw" || namesLuckyDraw) ? e.luckydraw : e.answer); send({ kind: "ask", qid: e.id });
       if (related) { var o = idx.entries.filter(function (x) { return x.tag === e.tag && x.id !== e.id; }).slice(0, 2); if (o.length) chips(o); }
     }
     function scrubWords(text) { // only words that exist in the KB vocabulary leave the browser; digits and addresses are dropped
@@ -189,6 +191,7 @@
     }
     function ask(text) {
       text = String(text || "").trim().slice(0, 200); if (!text) return;
+      namesLuckyDraw = /lucky[\s-]*draw/i.test(text);
       me(text); var r = MPMatcher.match(idx, text);
       if (r.kind === "answer") { show(r.top[0].entry, false); var rest = r.top.slice(1).filter(function (t) { return t.score > 0.3; }).map(function (t) { return t.entry; }); if (rest.length) { bot("Related:"); chips(rest); } }
       else if (r.kind === "suggest") { bot("Did you mean one of these?"); chips(r.top.map(function (t) { return t.entry; })); send({ kind: "ask", qid: "suggest:" + r.top[0].id }); person(); }
