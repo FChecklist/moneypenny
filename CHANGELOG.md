@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.13 - 2026-12-28 (PR 7 follow-ups; chat list for the coaching site; NOT deployed)
+- `POST /v1/buy_credits` takes an optional `expected_amount_minor`: a different price answers 409 `price_changed` and no order is made. No existing caller has to change.
+- A repeated `order_ref` answers with the rate source, rate time and hold time of when the order was made.
+- Rate fetch: answers over 200,000 bytes are refused; EUR, GBP and AED have a wide sanity band; a failed fetch reports every source's reason.
+- Chat: `/mpc/rajatsir/` serves the same scripts with a short help list taken from startup.rajatsir.com's own published text (default A, reversible).
+- Kept as is: the fawaz address stays `@latest` (a fixed version would freeze the rate); INR stays refused while the rate source is the sample stub.
+- Rollback: redeploy 0.5.12. No database change.
+
 ## 0.5.12 - 2026-12-28 (chat refund answers: every game says credits; NOT deployed)
 Plain words: owner answer of 28 Dec 2026, "All say credits", replaces the 23 Dec sentence in the chat. `refund-policy`, `cancel-game` and `credit-for-cancel` now give the sentences published on luckydraw.corporatetambola.com/guide on every site. The Lucky Draw special case of 0.5.11 is removed.
 

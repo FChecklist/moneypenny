@@ -26,7 +26,7 @@ async function alertAll(db, now, type, payload) {
  * not a market move) is rejected: the last good rate is kept and an alert is raised. A failed fetch does the same.
  * A person can fix a bad day with overrideRate().
  */
-export const BAND = { INR: [10, 500] }; // units per US$: a technical sanity range, far wider than any real move
+export const BAND = { INR: [10, 500], EUR: [0.2, 5], GBP: [0.2, 5], AED: [1, 10] }; // units per US$: a technical sanity range, far wider than any real move
 export const MAX_MOVE_PCT = 50; // one day's move beyond this is a bad feed (an inverted or mis-scaled number), not a market move
 
 export async function refreshRates(db, source, now) {

@@ -232,3 +232,11 @@ test('PR7 follow-up (REG-S1166): the price note follows rate_lock_minutes', asyn
   s.clock.t += 2 * 60 * MIN; // past any settings cache
   assert.equal((await s.api.get('/v1/quote?credits=1000')).body.price_note_en, 'Price held for 90 minutes. After that, credits may differ.');
 });
+
+test('PR7 follow-up: exactly 24 hours old is still usable, one millisecond more is stale', async () => {
+  const s = await setup();
+  await refreshRates(s.db, src({ INR: 70 }), DAY0);
+  const at = async (t) => (await currentRate({ ...s.ctx(), now: () => t }, 'INR', 24)).state;
+  assert.equal(await at(DAY0 + DAY), 'fallback');
+  assert.equal(await at(DAY0 + DAY + 1), 'stale');
+});
