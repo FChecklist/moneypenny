@@ -67,8 +67,10 @@ test('CH5 visitor and organizer pages load the chat from the script address; pla
 test('CH6 answers use sentences published on the live pages', () => {
   const kb = JSON.parse(read('chat/kb.json'));
   const by = Object.fromEntries(kb.entries.map((e) => [e.id, e.answer]));
-  const refund = 'If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day.';
+  const refund = 'If a paid game is cancelled before its start, the payment comes back as Moneypenny Credits in the same currency, valid for at least 365 days from the day of cancellation.';
   for (const id of ['refund-policy', 'cancel-game', 'credit-for-cancel']) assert.equal(by[id], refund, id);
+  assert.ok(by['contact-seller'].endsWith('Requests are answered within 7 days.'));
+  for (const e of kb.entries) assert.ok(!/valid for 365 days|365th day|within 30 days/.test(e.answer), e.id);
   assert.ok(by['tax-invoice'].includes('GST is not applicable'));
   assert.equal(by['publish-free'], 'A game of up to 10 people needs no payment: Free up to 10 people.');
   assert.equal(by['tax-invoice'], 'An invoice is issued for each payment. GST is not applicable.');
@@ -98,7 +100,7 @@ function chat(site) {
 }
 
 test('CH7 every game gets the same refund wording: a cancelled payment comes back as credits', () => {
-  const credits = 'your payment comes back as Moneypenny Credits';
+  const credits = 'the payment comes back as Moneypenny Credits';
   for (const site of ['home', 'console', 'tambola', 'bingo', 'luckydraw']) {
     for (const q of ['do you give refunds', 'how do I cancel a game', 'where did my money go after cancelling']) assert.ok(chat(site).ask(q).includes(credits), `${site}: ${q}`);
   }

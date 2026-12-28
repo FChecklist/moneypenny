@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.14 - 2026-12-28 (chat answers match the published Terms and Privacy page; NOT deployed)
+Plain words: four stored answers said something different from home.corporatetambola.com/terms and /privacy.
+- `refund-policy`, `cancel-game`, `credit-for-cancel`: the credits sentence from Terms 2.3 ("at least 365 days from the day of cancellation"). "Unused credits end at the end of the 365th day." is removed: the Terms do not say it.
+- `contact-seller`: privacy requests are answered within 7 days (was 30).
+- `chat/kb-rajatsir.json` is unchanged: its "resolved within 30 days" is what startup.rajatsir.com/terms says.
+- Rollback: redeploy 0.5.13 (worker 602cf3e0-ef0d-468f-990d-b145e2baab32). No database change.
+
 ## 0.5.13 - 2026-12-28 (PR 7 follow-ups; chat list for the coaching site; NOT deployed)
 - `POST /v1/buy_credits` takes an optional `expected_amount_minor`: a different price answers 409 `price_changed` and no order is made. No existing caller has to change.
 - A repeated `order_ref` answers with the rate source, rate time and hold time of when the order was made.

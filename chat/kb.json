@@ -167,7 +167,7 @@
     "how do refunds work",
     "refund for a paid game"
    ],
-   "answer": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+   "answer": "If a paid game is cancelled before its start, the payment comes back as Moneypenny Credits in the same currency, valid for at least 365 days from the day of cancellation."
   },
   {
    "id": "cancel-game",
@@ -179,7 +179,7 @@
     "delete a game",
     "stop my game before it starts"
    ],
-   "answer": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+   "answer": "If a paid game is cancelled before its start, the payment comes back as Moneypenny Credits in the same currency, valid for at least 365 days from the day of cancellation."
   },
   {
    "id": "reschedule",
@@ -203,7 +203,7 @@
     "how long is the credit valid",
     "where can I see my credit"
    ],
-   "answer": "If you cancel a paid game before it starts, your payment comes back as Moneypenny Credits, valid for 365 days. Unused credits end at the end of the 365th day."
+   "answer": "If a paid game is cancelled before its start, the payment comes back as Moneypenny Credits in the same currency, valid for at least 365 days from the day of cancellation."
   },
   {
    "id": "invite-players",
@@ -682,7 +682,7 @@
     "how to reach the seller",
     "who to write to"
    ],
-   "answer": "The Contact page lists the seller's business contact details, and a message with the invoice number or game name helps the reply reach the right game. Replies on privacy requests come within 30 days."
+   "answer": "The Contact page lists the seller's business contact details, and a message with the invoice number or game name helps the reply reach the right game. Requests are answered within 7 days."
   },
   {
    "id": "publish-free",
