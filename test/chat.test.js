@@ -69,7 +69,7 @@ test('CH6 answers use sentences published on the live pages', () => {
   const by = Object.fromEntries(kb.entries.map((e) => [e.id, e.answer]));
   const refund = 'If a paid game is cancelled before its start, the payment comes back as Moneypenny Credits in the same currency, valid for at least 365 days from the day of cancellation; a wrong or double charge is refunded in full.';
   for (const id of ['refund-policy', 'cancel-game', 'credit-for-cancel']) assert.equal(by[id], refund, id);
-  assert.ok(by['player-limit'].endsWith('A game of up to 10 people needs no payment: Free up to 10 people.'));
+  assert.ok(by['player-limit'].startsWith('A game of up to 10 people needs no payment: Free up to 10 people.') && by['player-limit'].includes('Up to 100 participants: ₹2,399 / US$34.'));
   assert.ok(by['contact-seller'].endsWith('Requests are answered within 7 days.'));
   for (const e of kb.entries) assert.ok(!/valid for 365 days|365th day|within 30 days/.test(e.answer), e.id);
   assert.ok(by['tax-invoice'].includes('GST is not applicable'));
