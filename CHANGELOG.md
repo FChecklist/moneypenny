@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.10 - 2026-12-28 (WO-18, owner answer D-03 A: the sites load chat version 1 from Moneypenny; NOT deployed)
+Plain words: `/mpc/widget.js` answered "signed headers are missing". Four public chat files are now served without a signature: `/mpc/mpc-embed.js`, `/mpc/widget.js`, `/mpc/widget.css`, `/mpc/kb.json`. Every other route stays signed.
+- Source: `chat/` (copied from marketing-ledger/moneypenny-chat); `npm run chat` writes `src/chat.gen.js`.
+- One tag per page, no inline script: `<script src="https://moneypenny.corporatetambola.com/mpc/mpc-embed.js" data-site="home" data-role="visitor" data-ask="/contact" defer></script>`. Roles shown: visitor, organizer, host, co-host, help desk; never a player screen.
+- A site with a Content-Security-Policy adds `https://moneypenny.corporatetambola.com` to `script-src`, `style-src` and `connect-src`.
+- Changed answers are word for word from the 23 Dec refund sentence or from live pages of home.corporatetambola.com (after-game-report: /, data-deletion: /privacy, tax-invoice: /terms, publish-free: /pricing). `which-games` and `same-price-games` are removed (no published sentence). Credit answers, hidden games and the recording note are left out.
+- No AI call, no key, no cost, nothing recorded: the journey and AI addresses are not set.
+
 ## Docs and comments only - 2026-12-28 (MNP-05, MNP-13; no version change, nothing deployed)
 - API.md names the payment call-back route IT Services uses; comments and the go-live note say INR or US$; `RECONCILE_KEY` and `ITS_SITE_KEY` are listed beside the Worker settings; STATE.md dates its "live" line.
 
