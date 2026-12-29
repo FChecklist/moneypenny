@@ -100,6 +100,14 @@ Tenants and keys are made by the owner's signed `POST /v1/setup` call or the loc
 - `mark_paid` is typed by a person with the real payment id (for example a bank reference); it writes a `payout` entry. A payout reference works once.
 - Needs `conversion_enabled`, a `tds_rate_bps`, and (by default) a person's approval.
 
+## A double charge (0.5.19)
+
+A second payment for a game that is already paid buys no credits and gets no invoice. The answer carries
+`refund_due_minor`, `refund_currency` and `refund_reason: "double_charge"` (under `payment` on the game routes), and a
+`refund.money_due` event with `credits: 0` is written. Moneypenny moves no money: a person issues the full refund in the
+Razorpay dashboard (IT Services lists it in the owner's ledger report). A second payment on the same order is refused
+(`409 order_already_paid`) and IT Services lists it the same way.
+
 ## Webhooks (outbox)
 
 Events (including `approval.requested`, `conversion.needs_review`, `payment.overpaid`) are written in the same step as the money change, then delivered signed:

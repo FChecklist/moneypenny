@@ -5,7 +5,7 @@
 import { ApiError, MIN, newId, int, ref, isUniqueError, canonEmail } from './util.js';
 import { getSettings, minorFromCredits, creditsFromMinor, fmtUsd, fmtCredits, displayText, packPrice, fmtInr, USD_PACKS } from './settings.js';
 import { findAccount, ensureAccount } from './accounts.js';
-import { creditPurchase, payId, findPayment } from './wallet.js';
+import { creditPurchase, payId, findPayment, claimPaymentRef } from './wallet.js';
 import { settleForOrder } from './gamepay.js';
 import { displayRate, currentRate } from './fx.js';
 import { RATE_ATTRIBUTION } from './fx-sources.js';
@@ -231,6 +231,18 @@ export async function requeueDeadLetter(ctx, b) {
  * asked for. Credits are added at the rate locked when the order was made, even if rates have moved since,
  * and even if the order had already timed out (the money is in; the person gets the credits).
  */
+// Project MONEYPENNY, version 0.5.19, change CHG-MNP-20261229-DOUBLECHARGE, 29 Dec 2026 (owner: "Refund in full").
+// A second payment for a game that is already paid is a double charge: it buys NO credits. The money is recorded as due
+// back to the payer in full. Moneypenny moves no money: a person issues the refund in the Razorpay dashboard.
+const refundDueAnswer = (o, minor, extra = {}) => ({ order_id: o.id, status: 'paid', credited: 0, refund_due_minor: minor, refund_currency: o.currency, refund_reason: 'double_charge', ...extra });
+
+/** True when this order's money was recorded as a double charge (its payment id was taken without buying credits). */
+export async function isDoubleCharge(ctx, o) {
+  if (o.status !== 'paid' || !o.game_ref || !o.payment_ref) return false;
+  const r = await ctx.db.first('SELECT kind FROM payment_ref WHERE tenant_id = ? AND ref = ?', ctx.tenantId, o.payment_ref);
+  return r?.kind === 'order'; // a normal credit purchase claims its payment as 'purchase'
+}
+
 export async function railConfirm(ctx, b) {
   const payRef = payId(b.payment_ref);
   const o = b.order_id
@@ -239,6 +251,7 @@ export async function railConfirm(ctx, b) {
   if (!o) throw new ApiError(404, 'no_order', 'No such order.');
   if (o.status === 'paid') {
     if (o.payment_ref === payRef) {
+      if (await isDoubleCharge(ctx, o)) return refundDueAnswer(o, o.paid_minor, { already: true }); // asked again: same answer, nothing written
       const inv = await ctx.db.first("SELECT id, number FROM invoice WHERE tenant_id = ? AND payment_ref = ? AND kind = 'invoice'", ctx.tenantId, payRef);
       return { order_id: o.id, status: 'paid', credited: o.credits, already: true, ...(inv ? { invoice_id: inv.id, invoice_number: inv.number } : {}) };
     }
@@ -254,6 +267,18 @@ export async function railConfirm(ctx, b) {
     const known = await findPayment(ctx, payRef);
     if (!known) throw new ApiError(402, 'payment_not_verified', 'That payment has not been confirmed by the payment side yet.');
     if (known.payer !== canonEmail(mustPay)) throw new ApiError(409, 'payer_mismatch', 'That payment was made by someone else.');
+  }
+  // The game this order was for is already paid (another order, a pay link and the organizer both paid, or credits paid it):
+  // this money bought nothing. No credits, no invoice; the whole amount is due back. Both claims stop the same payment id
+  // from ever buying credits, paying a cash part or earning a commission.
+  if (o.game_ref && (await ctx.db.first('SELECT status FROM game_pay WHERE tenant_id = ? AND game_ref = ?', ctx.tenantId, o.game_ref))?.status === 'paid') {
+    await claimPaymentRef(ctx, payRef, 'order');
+    await claimPaymentRef(ctx, `sale:${payRef}`, 'sale');
+    await ctx.db.run("UPDATE purchase_order SET status = 'paid', payment_ref = ?, paid_minor = ?, updated_at = ? WHERE id = ?", payRef, paid, ctx.now(), o.id);
+    await ctx.db.run("UPDATE rail_outbox SET status = 'sent' WHERE order_id = ? AND status != 'sent'", o.id);
+    await audit(ctx, 'rail.double_charge', { order_id: o.id, game_ref: o.game_ref, payment_ref: payRef, refund_due_minor: paid, currency: o.currency });
+    await emit(ctx, 'refund.money_due', { account_id: o.account_id, order_id: o.id, payment_ref: payRef, amount_minor: paid, currency: o.currency, credits: 0, reason: 'double_charge' });
+    return refundDueAnswer(o, paid);
   }
   // Inside the lock window the order's own rate and credits apply. Later, an INR payment is re-priced at today's rate
   // (the money is in, so it is never refused); it can never buy more credits than the money is worth at that rate.
