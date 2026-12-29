@@ -1,6 +1,6 @@
 {
   "name": "corporate-moneypenny",
-  "version": "0.5.19",
+  "version": "0.5.20",
   "private": true,
   "type": "module",
   "description": "Corporate Moneypenny (MNP): a closed-loop credit ledger. Phase 0, local only.",

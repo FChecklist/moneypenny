@@ -129,6 +129,9 @@
     var byId = {}; idx.entries.forEach(function (e) { byId[e.id] = e; });
     var SITES = { home: 1, console: 1, tambola: 1, bingo: 1, ttt: 1, snakes: 1, luckydraw: 1, luck: 1 };
     var site = SITES[cfg.site] ? cfg.site : "home";
+    // Some sites (the list is in kb.json) give help to organizers and hosts only; a player's question is sent to the organizer.
+    var only = cfg.kb.organizersOnly && cfg.kb.organizersOnly.sites.indexOf(cfg.site) >= 0 ? cfg.kb.organizersOnly : null;
+    var playerRe = only ? only.participantPatterns.map(function (p) { return new RegExp(p, "i"); }) : [];
     var priv = false; 
     function ck(n) { var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? m[1] : null; }
     var choice = function () { var c = ck("cg_c"); return c === "1" || c === "0" ? c : ls("get", LS.consent); }; // the site banner decision (cookie cg_c) wins, so a visitor is asked once
@@ -189,7 +192,9 @@
     }
     function ask(text) {
       text = String(text || "").trim().slice(0, 200); if (!text) return;
-      me(text); var r = MPMatcher.match(idx, text);
+      me(text); var plain = text.replace(/\u2019/g, "'").replace(/\s+/g, " ");
+      if (playerRe.some(function (re) { return re.test(plain); })) { bot(only.answer); send({ kind: "ask", qid: "participant" }); return; }
+      var r = MPMatcher.match(idx, text);
       if (r.kind === "answer") { show(r.top[0].entry, false); var rest = r.top.slice(1).filter(function (t) { return t.score > 0.3; }).map(function (t) { return t.entry; }); if (rest.length) { bot("Related:"); chips(rest); } }
       else if (r.kind === "suggest") { bot("Did you mean one of these?"); chips(r.top.map(function (t) { return t.entry; })); send({ kind: "ask", qid: "suggest:" + r.top[0].id }); person(); }
       else {
@@ -220,7 +225,7 @@
     function open() {
       panel.hidden = false; fab.setAttribute("aria-expanded", "true"); fab.hidden = true;
       if (!opened) {
-        opened = true; bot(cfg.kb.welcome || "Welcome! Ask anything about creating a game, paying, roles or game rules.");
+        opened = true; bot((only && only.welcome) || cfg.kb.welcome || "Welcome! Ask anything about creating a game, paying, roles or game rules.");
         var starters = (cfg.kb.starters || ["game-price", "create-game", "invite-players", "refund-policy", "role-host"]).map(function (i) { return byId[i]; }).filter(Boolean).slice(0, 4); chips(starters);
       }
       renderConsent(); if (recording()) send({ kind: "open" }); input.focus();

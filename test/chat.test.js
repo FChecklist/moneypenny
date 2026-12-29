@@ -146,3 +146,17 @@ test('CH10 winner answers follow the published Game rules', () => {
   assert.ok(by['winners-ties'].includes('the software breaks the tie by a fixed public rule that nobody can change.'));
   for (const e of kb.entries) assert.ok(!/fifth|top.?ten|next measure|first to complete|how any tie was settled/i.test(e.answer), e.id);
 });
+
+// Owner, 29 Dec 2026: the home site help is for organizers and hosts only.
+test('CH11 on the home site a player is asked to see the organizer; organizer and host questions are still answered', () => {
+  const kb = JSON.parse(read('chat/kb.json'));
+  const polite = kb.organizersOnly.answer;
+  const player = ['where is my ticket', 'how do I join the game', 'I cannot join', 'how can I claim full house', 'my claim was rejected', 'did I win', 'when will I get my prize', 'I didn\u2019t receive the invite', 'I am a player, what now', 'I was invited, how does it work'];
+  for (const q of player) assert.equal(chat('home').ask(q), polite, q);
+  for (const e of kb.entries) for (const v of e.variants) assert.notEqual(chat('home').ask(v), polite, v);
+  for (const q of ['how do I join as a partner', 'can I change the prizes', 'a player cannot join', 'how do people join my game', 'where do I get my invoice']) assert.notEqual(chat('home').ask(q), polite, q);
+});
+
+test('CH12 the console and the game sites answer as before', () => {
+  for (const site of ['console', 'tambola', 'bingo', 'luckydraw']) assert.notEqual(chat(site).ask('where is my ticket'), JSON.parse(read('chat/kb.json')).organizersOnly.answer, site);
+});

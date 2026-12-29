@@ -1,5 +1,24 @@
 {
  "version": "2026-12-28",
+ "organizersOnly": {
+  "sites": [
+   "home"
+  ],
+  "welcome": "Help for organizers and hosts: ask about creating a game, paying, roles or game rules. Playing in a game? Please ask your organizer.",
+  "answer": "This help is for organizers and hosts. If you are playing in a game, please ask your organizer or host, who can help with your link, ticket, claim or prize.",
+  "participantPatterns": [
+   "\\bmy (tambola |housie |bingo |lucky draw )?(ticket|claim|winnings|prize)\\b",
+   "\\bmy (tambola|housie|bingo) card\\b",
+   "\\b(how|where|when|can|why cant|why can't) (do |can |will |did |should )?i (join|claim|win)\\b(?! as (a |an |the )?(partner|reseller|affiliate|host|co-?host|help ?desk))",
+   "\\bhow (do|can) i play\\b",
+   "\\bi (cannot|cant|can't|could not|couldnt|couldn't|am unable to) (join|claim)\\b",
+   "\\bi (did not|didnt|didn't|have not|havent|haven't|never) (get|got|receive|received) (a |an |the |my )?(ticket|invite|invitation|game link|prize)\\b",
+   "\\b(did|have) i (win|won)\\b",
+   "\\bi('ve| have)? won\\b",
+   "\\b(i am|i'm|im) (a |an )?(player|participant|guest|invitee)\\b",
+   "\\b(i am|i'm|i was|i have been|i've been) invited\\b"
+  ]
+ },
  "prices": [
   [
    100,
