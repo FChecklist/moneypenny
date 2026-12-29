@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.19 - 2026-12-29 (a double charge is money back, not credits; NOT deployed)
+Plain words: before this, a second payment for a game that was already paid stayed on the account as credits. The owner decided "Refund in full", which is what the Terms already say. Now such a payment buys no credits and gets no invoice, and is recorded as money due back in full. No money is moved by the service; a person refunds it in the Razorpay dashboard.
+- CHG-MNP-20261229-DOUBLECHARGE: `src/gate.js`, `src/gamepay.js`, `API.md`, `test/gamepay.test.js` (GF5).
+- Deploy IT Services 0.3.1.5 first, so the refund is listed for the owner.
+- Rollback: redeploy the previous Moneypenny version. No database change.
+
 ## 0.5.18 - 2026-12-28 (chat Tambola claim answers follow Terms 9.2; NOT deployed)
 Plain words: home.corporatetambola.com/terms 2.6.19 changed how Tambola prize places are decided. `rules-tambola` and `winners-ties` now give the section 9.2 sentences word for word, in place of "the first correct claim for a prize is the winner".
 - Rollback: redeploy 0.5.17. No database change.

@@ -372,7 +372,7 @@ test('GF4: a hold left behind by an old attempt that ran out is given back, then
   await ledgerOk(w.s);
 });
 
-test('GF5: a second payment for a game that is already paid keeps its credits on the account and never charges the game again', async () => {
+test('GF5: a second payment for a game that is already paid buys no credits: the whole amount is due back as money, once', async () => {
   const { s, its } = await world();
   const b1 = (await start(s)).body;
   its.customerPays('order_1', 'pay_a1');
@@ -386,7 +386,30 @@ test('GF5: a second payment for a game that is already paid keeps its credits on
   const second = await s.pay.post('/v1/game_pay/payment_confirmed', { order_id: b2.order.order_id, payment_ref: 'pay_a2', paid_minor: 249900, currency: 'INR', payer_email: ORG });
   assert.equal(second.status, 200, JSON.stringify(second.body));
   assert.equal(second.body.paid, true);
-  assert.equal(await balance(s), 3400); // the second pack stays as credits
+  // Owner, 29 Dec 2026 ("Refund in full"): no credits for the second amount; it is recorded as money due.
+  assert.equal(await balance(s), 0);
+  assert.equal(second.body.credited, 0);
+  assert.equal(second.body.payment.refund_due_minor, 249900);
+  assert.equal(second.body.payment.refund_reason, 'double_charge');
+  const due = async () => (await s.db.all("SELECT payload FROM outbox WHERE type = 'refund.money_due'")).map((r) => JSON.parse(r.payload));
+  assert.equal((await due()).length, 1);
+  assert.equal((await due())[0].amount_minor, 249900);
+  assert.equal((await due())[0].payment_ref, 'pay_a2');
+  assert.equal((await s.db.first("SELECT COUNT(*) n FROM lot WHERE source = 'purchase' AND source_ref = 'pay_a2'")).n, 0);
+  assert.equal((await s.db.first("SELECT COUNT(*) n FROM invoice WHERE payment_ref = 'pay_a2'")).n, 0);
+  // the same notice again: the same answer, nothing added
+  const again = await s.pay.post('/v1/game_pay/payment_confirmed', { order_id: b2.order.order_id, payment_ref: 'pay_a2', paid_minor: 249900, currency: 'INR', payer_email: ORG });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.payment.refund_due_minor, 249900);
+  assert.equal((await due()).length, 1);
+  assert.equal(await balance(s), 0);
+  // the payment window's own check (browser path) says the same: money back, not credits
+  const win = await s.api.post('/v1/game_pay/confirm', { order_ref: b2.order_ref, order_id: b2.order.order_id, razorpay_order_id: 'order_2', razorpay_payment_id: 'pay_a2', razorpay_signature: 'sig' });
+  assert.equal(win.body.payment.refund_due_minor, 249900, JSON.stringify(win.body));
+  // the refunded money can never be turned into credits afterwards
+  const reuse = await buy(s.api, ORG, 100, 'pay_a2');
+  assert.notEqual(reuse.status, 200);
+  assert.equal(await balance(s), 0);
   assert.equal(await captured(s), 1);
   assert.equal((await events(s)).length, 1);
   await ledgerOk(s);

@@ -19,7 +19,7 @@ import { ApiError, HOUR, ref, int, canonEmail, normEmail, sha256Hex } from './ut
 import { getSettings, fmtInr, livePacks } from './settings.js';
 import { findAccount, ensureAccount, emailOrThrow } from './accounts.js';
 import { usableCredits, reserveItem, capture, release, sweepHolds } from './spend.js';
-import { buyCredits, quote, processRail, railConfirm, withTimeout } from './gate.js';
+import { buyCredits, quote, processRail, railConfirm, withTimeout, isDoubleCharge } from './gate.js';
 import { productRow } from './invoice/products.js';
 import { getBalance, paymentNotice, payId } from './wallet.js';
 import { emit } from './outbox.js';
@@ -248,8 +248,11 @@ async function confirmCore(ctx, o, { payment_ref, paid_minor, currency, payer_em
   await paymentNotice(ctx, { payment_ref, paid_minor, currency, payer_email: expected });
   const out = await railConfirm(ctx, { order_id: o.id, payment_ref, paid_minor, currency, ...(Number.isInteger(paid_at) ? { paid_at } : {}) });
   const g = o.game_ref ? await loadGame(ctx, o.game_ref) : null;
-  return { ...(await view(ctx, g)), credited: out.credited, payment: { already: !!out.already, ...(out.overpaid_minor ? { overpaid_minor: out.overpaid_minor } : {}) } };
+  return { ...(await view(ctx, g)), credited: out.credited, payment: { already: !!out.already, ...(out.overpaid_minor ? { overpaid_minor: out.overpaid_minor } : {}), ...refundFields(out) } };
 }
+
+// A double charge (src/gate.js): the screen and the payment side are told the money is due back, not turned into credits.
+const refundFields = (out) => (out.refund_due_minor ? { refund_due_minor: out.refund_due_minor, refund_currency: out.refund_currency, refund_reason: out.refund_reason } : {});
 
 /** The payment side (purchase key) says: this payment is captured. Used by the IT Services push (webhook backup). */
 export async function paymentConfirmed(ctx, b) {
@@ -268,7 +271,7 @@ export async function gameConfirm(ctx, b) {
   if (!g) throw new ApiError(404, 'no_game', 'No such game.');
   const o = b.order_id ? await ctx.db.first('SELECT * FROM purchase_order WHERE tenant_id = ? AND id = ? AND game_ref = ?', ctx.tenantId, ref(b.order_id, 'order_id'), gameRef) : await latestOrder(ctx, gameRef);
   if (!o) throw new ApiError(404, 'no_order', 'No payment was started for this game.');
-  if (o.status === 'paid') return { ...(await view(ctx, g)), payment: { already: true } };
+  if (o.status === 'paid') return { ...(await view(ctx, g)), payment: { already: true, ...((await isDoubleCharge(ctx, o)) ? refundFields({ refund_due_minor: o.paid_minor, refund_currency: o.currency, refund_reason: 'double_charge' }) : {}) } };
   if (!ctx.rail || typeof ctx.rail.verify !== 'function') throw new ApiError(503, 'rail_not_configured', 'Payments are not switched on yet.');
   let v;
   try {
