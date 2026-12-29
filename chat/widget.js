@@ -131,7 +131,9 @@
     var site = SITES[cfg.site] ? cfg.site : "home";
     // Some sites (the list is in kb.json) give help to organizers and hosts only; a player's question is sent to the organizer.
     var only = cfg.kb.organizersOnly && cfg.kb.organizersOnly.sites.indexOf(cfg.site) >= 0 ? cfg.kb.organizersOnly : null;
-    var playerRe = only ? only.participantPatterns.map(function (p) { return new RegExp(p, "i"); }) : [];
+    function res(list) { return (list || []).map(function (p) { return new RegExp(p, "i"); }); }
+    var playerRe = only ? res(only.participantPatterns) : [];
+    var normalRe = only ? res(only.answerNormallyPatterns) : []; // a question that may be an organizer's or host's is answered as usual
     var priv = false; 
     function ck(n) { var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? m[1] : null; }
     var choice = function () { var c = ck("cg_c"); return c === "1" || c === "0" ? c : ls("get", LS.consent); }; // the site banner decision (cookie cg_c) wins, so a visitor is asked once
@@ -193,7 +195,8 @@
     function ask(text) {
       text = String(text || "").trim().slice(0, 200); if (!text) return;
       me(text); var plain = text.replace(/\u2019/g, "'").replace(/\s+/g, " ");
-      if (playerRe.some(function (re) { return re.test(plain); })) { bot(only.answer); send({ kind: "ask", qid: "participant" }); return; }
+      var has = function (re) { return re.test(plain); };
+      if (playerRe.some(has) && !normalRe.some(has)) { bot(only.answer); send({ kind: "ask", qid: "participant" }); person(); return; }
       var r = MPMatcher.match(idx, text);
       if (r.kind === "answer") { show(r.top[0].entry, false); var rest = r.top.slice(1).filter(function (t) { return t.score > 0.3; }).map(function (t) { return t.entry; }); if (rest.length) { bot("Related:"); chips(rest); } }
       else if (r.kind === "suggest") { bot("Did you mean one of these?"); chips(r.top.map(function (t) { return t.entry; })); send({ kind: "ask", qid: "suggest:" + r.top[0].id }); person(); }

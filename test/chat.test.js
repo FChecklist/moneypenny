@@ -85,9 +85,10 @@ test('CH6 answers use sentences published on the live pages', () => {
 // A stand-in page, just enough for the widget to run and for its replies to be read back.
 function chat(site) {
   const replies = [];
+  const links = [];
   const node = () => ({
     children: [],
-    appendChild(c) { this.children.push(c); if (c.className === 'mpc-m mpc-bot') replies.push(c.textContent); return c; },
+    appendChild(c) { this.children.push(c); if (c.className === 'mpc-m mpc-bot') replies.push(c.textContent); if (c.className === 'mpc-person') links.push(c.textContent); return c; },
     setAttribute() {}, addEventListener(type, fn) { if (type === 'click') this.click = fn; }, focus() {},
   });
   const body = node();
@@ -97,7 +98,7 @@ function chat(site) {
   vm.runInContext(read('chat/widget.js'), ctx);
   window.MPMatcher = vm.runInContext('MPMatcher', ctx);
   const api = window.MoneypennyChat.init({ kb: JSON.parse(read('chat/kb.json')), site, features: {} });
-  return { ask: (q) => { replies.length = 0; api.ask(q); return replies[0]; } };
+  return { ask: (q) => { replies.length = 0; links.length = 0; api.ask(q); return replies[0]; }, links };
 }
 
 test('CH7 every game gets the same refund wording: a cancelled payment comes back as credits', () => {
@@ -159,4 +160,24 @@ test('CH11 on the home site a player is asked to see the organizer; organizer an
 
 test('CH12 the console and the game sites answer as before', () => {
   for (const site of ['console', 'tambola', 'bingo', 'luckydraw']) assert.notEqual(chat(site).ask('where is my ticket'), JSON.parse(read('chat/kb.json')).organizersOnly.answer, site);
+});
+
+test('CH13 an organizer or host question is never sent away, even when it sounds like a player', () => {
+  const polite = JSON.parse(read('chat/kb.json')).organizersOnly.answer;
+  const asked = [
+    'I was invited as a co-host, what can I do', 'I have been invited to be a host', 'I am invited as a host, how do I sign in',
+    'I didn\'t get the invite to be a co-host', 'I never received the invitation e-mail for my host link',
+    'I won\'t be able to host that day, can I change the date', 'I won\'t need the game, how do I cancel', 'I won\u2019t be there, what now',
+    'how do I claim a refund', 'how can I claim my money back', 'when can I claim the refund', 'can I claim GST on the invoice', 'I can\'t claim my credit',
+    'how do I join as an organizer', 'how do I join the partner programme', 'how can I join as your reseller',
+    'where do I set my prize', 'can I change my prize after publishing', 'how long is my claim window for players', 'can I win a discount',
+    'I cannot join the console as host', 'a player says my ticket is missing, what do I do',
+  ];
+  for (const q of asked) assert.notEqual(chat('home').ask(q), polite, q);
+});
+
+test('CH14 the reply to a player offers Ask a person', () => {
+  const home = chat('home');
+  assert.equal(home.ask('where is my ticket'), JSON.parse(read('chat/kb.json')).organizersOnly.answer);
+  assert.deepEqual(home.links, ['Ask a person']);
 });

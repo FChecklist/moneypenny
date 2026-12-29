@@ -6,15 +6,25 @@
   ],
   "welcome": "Help for organizers and hosts: ask about creating a game, paying, roles or game rules. Playing in a game? Please ask your organizer.",
   "answer": "This help is for organizers and hosts. If you are playing in a game, please ask your organizer or host, who can help with your link, ticket, claim or prize.",
+  "answerNormallyPatterns": [
+   "\\b(host|hosts|hosting|co-?host|co-?hosts|organi[sz]er|organi[sz]ers|help ?desk|console)\\b",
+   "\\b(refunds?|money|credits?|invoices?|receipt|bill|gst|discounts?|coupon|pay|paid|payment|price|cost|charge[ds]?|cancel\\w*)\\b",
+   "\\b(partner\\w*|reseller|affiliate|referral|refer|commission)\\b",
+   "\\b(set|sets|setting|change[ds]?|changing|add|added|adding|edit\\w*|update\\w*|remove\\w*|delete\\w*|creat\\w*|publish\\w*|reschedul\\w*)\\b",
+   "\\b(players|guests|participants|claim window|my (own )?(game|event|team|company))\\b",
+   "\\b(player|guest|participant) (says?|said|tells?|told|asks?|asked|cannot|can't|cant|is|has|did|didn't)\\b"
+  ],
   "participantPatterns": [
-   "\\bmy (tambola |housie |bingo |lucky draw )?(ticket|claim|winnings|prize)\\b",
+   "\\bmy (tambola |housie |bingo |lucky draw )?(ticket|claim|winnings)\\b",
+   "\\b(get|got|receive|received|collect|claim) my prize\\b",
+   "\\bwhere( is|'s) my prize\\b",
    "\\bmy (tambola|housie|bingo) card\\b",
    "\\b(how|where|when|can|why cant|why can't) (do |can |will |did |should )?i (join|claim|win)\\b(?! as (a |an |the )?(partner|reseller|affiliate|host|co-?host|help ?desk))",
    "\\bhow (do|can) i play\\b",
    "\\bi (cannot|cant|can't|could not|couldnt|couldn't|am unable to) (join|claim)\\b",
    "\\bi (did not|didnt|didn't|have not|havent|haven't|never) (get|got|receive|received) (a |an |the |my )?(ticket|invite|invitation|game link|prize)\\b",
-   "\\b(did|have) i (win|won)\\b",
-   "\\bi('ve| have)? won\\b",
+   "\\b(did|have) i (win|won)\\b(?!\\W?t\\b)",
+   "\\bi('ve| have)? won\\b(?!\\W?t\\b)",
    "\\b(i am|i'm|im) (a |an )?(player|participant|guest|invitee)\\b",
    "\\b(i am|i'm|i was|i have been|i've been) invited\\b"
   ]
