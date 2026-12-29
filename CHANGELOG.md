@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.20 - 2026-12-29 (home site help chat is for organizers and hosts; NOT deployed)
+Plain words: owner order. On the home site the help chat answers organizers and hosts; a player is politely asked to see the organizer or host, with "Ask a person" underneath. A question that names a role, money, the partner programme or a change is answered as usual. The console and other sites answer as before.
+- CHG-MNP-20261229-HOMECHAT: `chat/kb.json` (`organizersOnly`), `chat/widget.js`, `src/chat.gen.js`, `test/chat.test.js` (CH11 to CH14).
+- Rollback: redeploy 0.5.19. No database change.
+
 ## 0.5.19 - 2026-12-29 (a double charge is money back, not credits; NOT deployed)
 Plain words: before this, a second payment for a game that was already paid stayed on the account as credits. The owner decided "Refund in full", which is what the Terms already say. Now such a payment buys no credits and gets no invoice, and is recorded as money due back in full. No money is moved by the service; a person refunds it in the Razorpay dashboard.
 - CHG-MNP-20261229-DOUBLECHARGE: `src/gate.js`, `src/gamepay.js`, `API.md`, `test/gamepay.test.js` (GF5).
