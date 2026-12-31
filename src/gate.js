@@ -152,7 +152,12 @@ export async function buyCredits(ctx, b, { gameRef = null, payerEmail = null } =
   return orderView(await ctx.db.first('SELECT * FROM purchase_order WHERE id = ?', id), s);
 }
 
+// MNP-06: an order that only timed out is stored as 'failed' although a late payment is still credited (railConfirm). The answer says so.
+// A timed-out order has a rail order id (the payment side holds it); an order the rail refused has none, and gets no such flag.
+export const lateFlag = (o) => (o.status === 'failed' && o.rail_order_id ? { late_payment_accepted: true } : {});
+
 const orderView = (o, s) => ({
+  ...lateFlag(o),
   order_id: o.id, order_ref: o.order_ref, status: o.status, credits: o.credits, currency: o.currency, amount_minor: o.amount_minor, fixed_price: !!o.fixed_price,
   pay_url: o.pay_url ?? null, rail_order_id: o.rail_order_id ?? null,
   ...rateFields(s),

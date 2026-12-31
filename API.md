@@ -51,6 +51,8 @@ This service knows only tenants, accounts, credits, buckets, rules and holds. An
 | `GET /v1/history?email=&limit=&before_seq=` (api) | | newest first. Each entry has `kind, delta, bucket, money_minor, currency, tds_minor, gst_minor, status, ext_ref` and the `rate_cpu` / `rate_inr` in force when it was written. |
 | `POST /v1/convert_request` (api) | `email, credits` | Records a request and its calculation (gross, TDS, net). For an INR payout the request reads the current table row at request time (raw rate, without margin; src/settings.js:92): a fresh row, or a fallback row up to `fx_max_age_hours` old (src/settings.js:19; src/fx.js:109). A stale row refuses the request with 503 `rate_stale` (src/convert.js:37). The balance shows the rupee line only while the row is fresh (src/wallet.js:77), with the row's date ("at the rate of <date>", fx_as_of, src/settings.js:88). 403 `conversion_off` unless switched on. **No payout is ever made here.** |
 
+An order with status `failed` and `late_payment_accepted: true` only timed out: a late payment is still credited. Do not tell the payer that the payment failed.
+
 Ledger entry kinds: `purchase, bonus, commission, hold, capture, release, release_timeout, reinstate, refund, expire, reversal, conversion_request, payout, collection`.
 
 ## Owner setup (not for products)

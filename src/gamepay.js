@@ -19,7 +19,7 @@ import { ApiError, HOUR, ref, int, canonEmail, normEmail, sha256Hex } from './ut
 import { getSettings, fmtInr, livePacks } from './settings.js';
 import { findAccount, ensureAccount, emailOrThrow } from './accounts.js';
 import { usableCredits, reserveItem, capture, release, sweepHolds } from './spend.js';
-import { buyCredits, quote, processRail, railConfirm, withTimeout, isDoubleCharge } from './gate.js';
+import { buyCredits, quote, processRail, railConfirm, withTimeout, isDoubleCharge, lateFlag } from './gate.js';
 import { productRow } from './invoice/products.js';
 import { getBalance, paymentNotice, payId } from './wallet.js';
 import { emit } from './outbox.js';
@@ -64,7 +64,7 @@ async function view(ctx, g) {
     product: g.product, item: g.item, credits: g.credits,
     reason: g.reason ?? null, source: g.source, paid_at: g.paid_at ?? null, hold_id: g.hold_id ?? null,
     event: g.event_id ? { id: g.event_id, state: ev?.status ?? 'pending' } : null,
-    order: o ? { order_id: o.id, status: o.status, credits: o.credits, currency: o.currency, amount_minor: o.amount_minor, ...(o.payframe && waiting ? { payframe: JSON.parse(o.payframe) } : {}) } : null,
+    order: o ? { order_id: o.id, status: o.status, ...lateFlag(o), credits: o.credits, currency: o.currency, amount_minor: o.amount_minor, ...(o.payframe && waiting ? { payframe: JSON.parse(o.payframe) } : {}) } : null,
   };
 }
 
