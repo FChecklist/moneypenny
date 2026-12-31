@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased - 2026-12-31 (audit MNP-06; NOT deployed)
+Plain words: an unpaid order that timed out is still stored as `failed`, but the answer now also says `late_payment_accepted: true`, because a late payment is still credited. No status value, wording, price or time limit changed.
+- `src/gate.js`, `src/gamepay.js`, `API.md`, `test/late-flag.test.js`. No database change.
+
 ## 0.5.20 - 2026-12-29 (home site help chat is for organizers and hosts; NOT deployed)
 Plain words: owner order. On the home site the help chat answers organizers and hosts; a player is politely asked to see the organizer or host, with "Ask a person" underneath. A question that names a role, money, the partner programme or a change is answered as usual. The console and other sites answer as before.
 - CHG-MNP-20261229-HOMECHAT: `chat/kb.json` (`organizersOnly`), `chat/widget.js`, `src/chat.gen.js`, `test/chat.test.js` (CH11 to CH14).
