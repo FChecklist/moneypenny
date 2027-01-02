@@ -156,5 +156,6 @@ The console (`MNP_URL`) and IT Services (`MNP_BASE_URL`) call Moneypenny on http
 3. Upload without touching addresses or routes: `npx wrangler@3 versions upload` (from the repo folder; it uploads code and `[vars]` only, secrets stay). Note the new version id it prints.
 4. Send all traffic to it: `npx wrangler@3 versions deploy <new id>@100% --name moneypenny -y`.
    (Plain `npx wrangler@3 deploy` is also safe only because `workers_dev = true`; prefer steps 3-4.)
+   Then apply the cron triggers: `npx wrangler@3 triggers deploy`. The two commands above do not apply `[triggers]`, so without this the 5-minute and 6-hourly jobs may be missing. Check the Worker logs for `job: scheduled` and `job: fx`.
 5. Check BOTH addresses: `GET https://moneypenny.raajat-agarwal.workers.dev/health` and `GET https://moneypenny.corporatetambola.com/health` (from a browser; a server call to the custom domain may get the 403): `ok:true`, `db:true`, `rail.ok:true`.
 6. Rollback: `npx wrangler@3 versions deploy <old id>@100% --name moneypenny -y`, then check the workers.dev `/health` again. No migration in 0.4.2, so the database needs nothing.
