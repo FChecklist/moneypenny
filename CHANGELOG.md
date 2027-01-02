@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.21 - 2027-01-02 (help text says "e-mail", not "work e-mail"; NOT deployed)
+Plain words: the sign-in answer in the help chat said "work e-mail". Owner rule: help text says "e-mail" only. The answer now reads "their e-mail address". No other help text used "work" or "company" e-mail.
+- CHG-MNP-20270102-LOGINEMAIL: `chat/kb.json` (`trouble-login`), `src/chat.gen.js` (generated), `src/api.js` and `package.json` (APP_VERSION 0.5.21), `test/chat.test.js` (CH15).
+- Rollback: redeploy 0.5.20. No database change.
+
 ## 0.5.20 - 2026-12-29 (home site help chat is for organizers and hosts; NOT deployed)
 Plain words: owner order. On the home site the help chat answers organizers and hosts; a player is politely asked to see the organizer or host, with "Ask a person" underneath. A question that names a role, money, the partner programme or a change is answered as usual. The console and other sites answer as before.
 - CHG-MNP-20261229-HOMECHAT: `chat/kb.json` (`organizersOnly`), `chat/widget.js`, `src/chat.gen.js`, `test/chat.test.js` (CH11 to CH14).

@@ -181,3 +181,12 @@ test('CH14 the reply to a player offers Ask a person', () => {
   assert.equal(home.ask('where is my ticket'), JSON.parse(read('chat/kb.json')).organizersOnly.answer);
   assert.deepEqual(home.links, ['Ask a person']);
 });
+
+// CH15 (0.5.21): the owner rule is that help text says "e-mail" only, never "work e-mail" or "company e-mail".
+test('CH15 help text never says work or company e-mail', () => {
+  for (const name of ['kb.json', 'kb-rajatsir.json']) {
+    const text = read(`chat/${name}`);
+    assert.ok(!/\b(work|company|office|corporate)[ -]?e-?mail\b/i.test(text), name);
+  }
+  assert.ok(read('src/chat.gen.js').includes('signs in with their e-mail address'));
+});
